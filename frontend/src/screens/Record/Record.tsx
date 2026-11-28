@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
-import { getRecord, getRecordVersion, type CivicRecord, type Version } from '../../api';
+import { getRecord, getRecordVersion, isSample, type CivicRecord, type Version } from '../../api';
 import { BasisTag, PageHeading } from '../../components';
 import './Record.css';
 
@@ -42,27 +42,27 @@ export function Record() {
         {version && <div><dt>Used as evidence</dt><dd>{evidenceCount} passages</dd></div>}
       </dl>
       <div className="record-controls">
-        {version?.originalUrl ? <a className="record-original" href={version.originalUrl}>Open the original PDF</a> : <button className="record-original" disabled aria-describedby="record-original-note">Open the original PDF</button>}
+        {version?.originalUrl ? <a className="record-original" href={version.originalUrl} rel="noopener noreferrer">Open the original record</a> : <button className="record-original" disabled aria-describedby="record-original-note">Open the original record</button>}
         <button type="button" disabled={!evidenceCount} onClick={() => navigatePassage(-1)}>Previous passage</button>
         <button type="button" disabled={!evidenceCount} onClick={() => navigatePassage(1)}>Next passage</button>
       </div>
-      {!version?.originalUrl && <p id="record-original-note" className="record-original-note">Original PDF unavailable in this sample.</p>}
+      {!version?.originalUrl && <p id="record-original-note" className="record-original-note">{isSample ? 'Original PDF unavailable in this sample.' : 'No official link was retained for this version.'}</p>}
     </div>
     {version ? <>
       <p role="note" className="record-version">Version {version.number} of {record.versions.length}. {version.correction && <>{version.correction} This version was retrieved {version.retrievedDate}. </>}{version.id !== record.currentVersionId && <>This is an earlier version. </>}
-        {record.versions.filter(v => v.id !== version.id).map(v => <span key={v.id}><Link to="/records/$recordId" params={{ recordId }} search={{ version: v.id }}>See version {v.number}</Link> (retrieved {v.retrievedDate}) · </span>)}Text shown here is extracted from the PDF; layout and images are only in the original.
+        {record.versions.filter(v => v.id !== version.id).map(v => <span key={v.id}><Link to="/records/$recordId" params={{ recordId }} search={{ version: v.id }}>See version {v.number}</Link> (retrieved {v.retrievedDate}) · </span>)}{isSample ? 'Text shown here is extracted from the PDF; layout and images are only in the original.' : 'Only the passages used as evidence are shown here; the full text, layout and images are in the original.'}
       </p>
       <article className="record-text" aria-label="Record text">
         {version.passages.map((p, i) => <div className="record-block" key={`${p.heading}-${i}`}>
-          {(i === 0 || version.passages[i - 1]?.page !== p.page) && <p className="record-page">Page {p.page}{record.pageCount !== null && ` of ${record.pageCount}`}</p>}
+          {p.page > 0 && (i === 0 || version.passages[i - 1]?.page !== p.page) && <p className="record-page">Page {p.page}{record.pageCount !== null && ` of ${record.pageCount}`}</p>}
           <section ref={node => { passageRefs.current[i] = node; }} tabIndex={-1} aria-labelledby={`record-passage-${i}`}>
             <h2 id={`record-passage-${i}`}>{p.heading}</h2>
             <p>{p.before}{p.highlight && <><mark className={p.basis === 'inferred' ? 'record-highlight--inferred' : ''}>{p.highlight}</mark>{p.marker && <sup>{p.marker}</sup>}</>}{p.after}</p>
             {p.marker && p.issueId && <aside className={`record-connection ${p.basis === 'inferred' ? 'record-connection--inferred' : ''}`}><span className="record-marker">{p.marker}</span><span>Supports <Link to="/issues/$issueId" params={{ issueId: p.issueId }}>{p.issueName}</Link>: {p.supports}</span>{p.basis && <BasisTag basis={p.basis} />}</aside>}
           </section>
         </div>)}
-        {version.passages.length === 0 && <p>No extracted passages are available in this sample.</p>}
+        {version.passages.length === 0 && <p>{isSample ? 'No extracted passages are available in this sample.' : 'No passage of this version is used as evidence. The record stays available here and in the original.'}</p>}
       </article>
-    </> : <div className="record-version"><p>{requestedVersion ? 'This version is unavailable.' : 'No extracted version is available in this sample.'}</p>{record.versions.length > 0 && <Link className="tap-target" to="/records/$recordId" params={{ recordId }} search={{ version: undefined }}>View current version</Link>}{!record.versions.length && <p>{record.excerpt.before}{record.excerpt.highlight}{record.excerpt.after}</p>}</div>}
+    </> : <div className="record-version"><p>{requestedVersion ? 'This version is unavailable.' : isSample ? 'No extracted version is available in this sample.' : 'No published version is available.'}</p>{record.versions.length > 0 && <Link className="tap-target" to="/records/$recordId" params={{ recordId }} search={{ version: undefined }}>View current version</Link>}{!record.versions.length && <p>{record.excerpt.before}{record.excerpt.highlight}{record.excerpt.after}</p>}</div>}
   </section>;
 }

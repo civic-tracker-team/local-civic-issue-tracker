@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { getCoverage, getHome, type Coverage, type HomeData, type SearchKind } from '../../api';
+import { getCoverage, getHome, isSample, type Coverage, type HomeData, type SearchKind } from '../../api';
 import { BasisTag } from '../../components';
 import './Home.css';
 
@@ -15,8 +15,8 @@ export function Home() {
     Promise.all([getHome(), getCoverage()]).then(([home, coverage]) => { if (active) setData({ home, coverage }); }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, []);
-  if (failed) return <section className="home-screen"><h1>Home unavailable</h1><p role="alert">The sample collection could not be loaded. Please reload to try again.</p></section>;
-  if (!data) return <section className="home-screen"><p role="status">Loading the sample collection…</p></section>;
+  if (failed) return <section className="home-screen"><h1>Home unavailable</h1><p role="alert">The {isSample ? 'sample ' : ''}collection could not be loaded. Please reload to try again.</p></section>;
+  if (!data) return <section className="home-screen"><p role="status">Loading the {isSample ? 'sample ' : ''}collection…</p></section>;
   const { home, coverage } = data;
   const years = [...new Set(coverage.months.map(m => m.year))].sort();
   return <div className="home-screen">
@@ -27,12 +27,12 @@ export function Home() {
         <label htmlFor="home-query">Search issues, records and meetings</label>
         <div className="home-query-row"><div className="home-query-field"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="home-query" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Try “parking structure” or “rental permits”"/></div><button type="submit">Search</button></div>
         <fieldset><legend>Look in</legend>{(['issues', 'records', 'meetings'] as const).map(kind => <label key={kind}><input type="checkbox" checked={kinds.includes(kind)} onChange={e => setKinds(e.target.checked ? [...kinds, kind] : kinds.filter(k => k !== kind))}/>{kind.charAt(0).toUpperCase() + kind.slice(1)}</label>)}</fieldset>
-        <div className="home-tries"><span>Try</span>{home.tries.map(term => <Link key={term} to="/search" search={{ q: term, in: kinds, year: undefined }}>{term}</Link>)}</div>
+        {home.tries.length > 0 && <div className="home-tries"><span>Try</span>{home.tries.map(term => <Link key={term} to="/search" search={{ q: term, in: kinds, year: undefined }}>{term}</Link>)}</div>}
       </form>
     </section>
     <section className="home-coverage" aria-labelledby="home-coverage-heading">
       <div className="home-section-heading"><h2 id="home-coverage-heading">What this collection covers</h2><a className="tap-target" href="#home-records-details">About the records</a></div>
-      <p id="home-records-details">{coverage.authority}, <strong>{coverage.range}</strong>: {coverage.recordTypes.slice(0, -1).join(', ')} and {coverage.recordTypes.at(-1)} from {coverage.scheduled} scheduled meetings ({coverage.held} held, {coverage.cancelled} cancelled). Anything outside this set won't appear in results.</p>
+      <p id="home-records-details">{coverage.authority}, <strong>{coverage.range}</strong>: {coverage.recordTypes.length > 1 ? `${coverage.recordTypes.slice(0, -1).join(', ')} and ${coverage.recordTypes.at(-1)}` : coverage.recordTypes[0] ?? 'records'} from {coverage.scheduled} scheduled meetings ({coverage.held} held, {coverage.cancelled} cancelled). Anything outside this set won't appear in results.</p>
       <div className="home-heat" role="img" aria-label={`Meetings held per month, ${coverage.range}. ${coverage.scheduled} scheduled, ${coverage.held} held, ${coverage.cancelled} cancelled; ${coverage.upcoming} upcoming. ${years.map(year => `${year}: ${coverage.months.filter(m => m.year === year).map(m => `${m.month}: ${m.held} held${m.cancelled ? ', cancelled meeting' : ''}${m.upcoming ? ', upcoming' : ''}`).join('; ')}`).join('. ')}`}>
         <span/>{['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((month, i) => <span key={i}>{month}</span>)}
         {years.map(year => <Fragment key={year}><strong>{year}</strong>{coverage.months.filter(m => m.year === year).map(m => <span key={m.month} className={`home-heat-cell${m.cancelled ? ' is-cancelled' : ''}${m.upcoming ? ' is-upcoming' : ''}${m.notYet ? ' is-future' : ''}`} style={{ background: m.upcoming || m.notYet ? 'transparent' : `var(--heat${Math.min(m.held, 3)})` }}/>)}</Fragment>)}

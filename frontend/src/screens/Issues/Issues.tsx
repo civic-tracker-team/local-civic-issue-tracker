@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { getCoverage, listIssues, type Coverage, type Issue, type IssueListing } from '../../api';
+import { getCoverage, isSample, listIssues, type Coverage, type Issue, type IssueListing } from '../../api';
 import { BasisTag } from '../../components';
 import './Issues.css';
 const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -25,10 +25,10 @@ export function Issues() {
       <label>Last activity<select aria-label="Last activity" value={activity} onChange={e => setActivity(e.target.value)}>{['Any time','Past 3 months','2026','2025','2024','2023'].map(v => <option key={v}>{v}</option>)}</select></label>
       <label>Sort<select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value)}>{['Most recent activity','Most meetings','A–Z','First mentioned'].map(v => <option key={v}>{v}</option>)}</select></label>
     </form>
-    {activity === 'Past 3 months' && <p className="issues-sample-note">Past 3 months is relative to the latest activity in these sample records.</p>}
+    {activity === 'Past 3 months' && <p className="issues-sample-note">Past 3 months is relative to the latest activity in these {isSample ? 'sample ' : ''}records.</p>}
     {groups.filter(g => g.items.length).map(g => <section key={g.label} aria-label={g.label}><h2>{g.label}</h2><ul>{g.items.map(i => <li key={i.id}><div className="issues-detail"><Link className="tap-target" to="/issues/$issueId" params={{ issueId:i.id }}>{i.name}</Link><span className="issues-latest">{i.latest} {i.basis === 'inferred' ? <BasisTag basis="inferred" /> : i.tag && <span className={`issues-status issues-status--${i.status}`}>{i.tag}</span>}</span></div><span className="issues-meta"><span>{i.meetingCount} meetings</span> · <span>{i.span}</span></span></li>)}</ul></section>)}
-    {!sorted.length && <p role="status">No sample issues match these filters.</p>}
-    <div className="issues-pagination"><span aria-live="polite">Showing {sorted.length} of {data.listing.total}</span><span className="issues-more" aria-disabled="true">Show more issues</span></div>
+    {!sorted.length && <p role="status">No {isSample ? 'sample ' : ''}issues match these filters.</p>}
+    <div className="issues-pagination"><span aria-live="polite">Showing {sorted.length} of {data.listing.total}</span>{data.listing.sampleSubset && <span className="issues-more" aria-disabled="true">Show more issues</span>}</div>
     {data.listing.sampleSubset && <p className="issues-sample-note">Only {all.length} sample issues are available. More issues cannot be loaded in this sample.</p>}
   </section>;
 }

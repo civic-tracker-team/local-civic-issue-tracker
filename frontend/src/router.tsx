@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, useRouterState } from '@tanstack/react-router';
-import type { SearchParameters } from './api';
+import { isSample, type SearchParameters } from './api';
 import { ThemeToggle } from './components/ThemeToggle';
 import { Home } from './screens/Home/Home';
 import { Search } from './screens/Search/Search';
@@ -21,7 +21,7 @@ function Layout() {
   const path = useRouterState({ select: s => s.location.pathname });
   // Records belong to no single section (they are reached from search, issues and meetings), so none is marked current there.
   const section = path.startsWith('/issues') ? 'issues' : path.startsWith('/meetings') ? 'meetings' : path.startsWith('/records') ? null : 'search';
-  return <><a className="skip-link" href="#main">Skip to main content</a><header className="app-header"><div className={`header-inner${path === "/" || path === "/search" ? " header-inner--narrow" : ""}`}><Link className="brand" to="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 4v16M5 8h9M5 14h13"/><circle cx="17" cy="8" r="2"/></svg>Local Civic Issue Tracker</Link><nav className="main-nav" aria-label="Main"><Link to="/" aria-current={section === 'search' ? 'page' : undefined}>Search</Link><Link to="/issues" aria-current={section === 'issues' ? 'page' : undefined}>Issues</Link><Link to="/meetings" aria-current={section === 'meetings' ? 'page' : undefined}>Meetings</Link><span className="sample-badge">Sample data</span></nav><ThemeToggle/></div></header><main id="main" tabIndex={-1} className="app-main"><Outlet /></main></>;
+  return <><a className="skip-link" href="#main">Skip to main content</a><header className="app-header"><div className={`header-inner${path === "/" || path === "/search" ? " header-inner--narrow" : ""}`}><Link className="brand" to="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 4v16M5 8h9M5 14h13"/><circle cx="17" cy="8" r="2"/></svg>Local Civic Issue Tracker</Link><nav className="main-nav" aria-label="Main"><Link to="/" aria-current={section === 'search' ? 'page' : undefined}>Search</Link><Link to="/issues" aria-current={section === 'issues' ? 'page' : undefined}>Issues</Link><Link to="/meetings" aria-current={section === 'meetings' ? 'page' : undefined}>Meetings</Link>{isSample && <span className="sample-badge">Sample data</span>}</nav><ThemeToggle/></div></header><main id="main" tabIndex={-1} className="app-main"><Outlet /></main></>;
 }
 const root = createRootRoute({ component: Layout, notFoundComponent: () => <h1>Page not found</h1> });
 const home = createRoute({ getParentRoute: () => root, path: '/', component: Home });

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": { "node": "26.x" },
-  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "preview": "vite preview" },
+  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "preview": "vite preview", "test": "vitest run" },
   "dependencies": { "react": "19.3.1", "react-dom": "19.3.1", "@tanstack/react-router": "1.170.46" },
-  "devDependencies": { "@types/react": "19.3.0", "@types/react-dom": "19.3.0", "typescript": "7.0.2", "vite": "8.3.8", "@vitejs/plugin-react": "6.3.0" }
+  "devDependencies": { "@types/react": "19.3.0", "@types/react-dom": "19.3.0", "typescript": "7.0.2", "vite": "8.3.8", "@vitejs/plugin-react": "6.3.0", "vitest": "5.1.0" }
 }
