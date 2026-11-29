@@ -25,6 +25,8 @@ The original decision specified visibility behavior without choosing a publicati
 
 The coordinator owns a publication manifest containing exact source-version and analysis-revision references. Owners save those immutable or revisioned outputs before completion is acknowledged. After the complete manifest is checked, one coordinator transaction advances the durable current-publication pointer. Public callers retain a publication ID across related reads, and owners enforce membership in that published view. Internal processing access remains separate and authenticated. Before the first publication, the application identifies the absence of a published collection; later refreshes can discover a new publication.
 
+**Release 1 membership exception.** Owners don't check publication membership yet. Public readers read the current manifest from the coordinator and filter their own reads against it. ADR-0051 records this exception, and owner-side membership checks remain one of its follow-ups.
+
 Normal new-input processing retains publication after each successful bounded run. Historical corrections require a coherent replacement of the affected published history. The previous publication remains available until that replay succeeds, even when replay spans several bounded runs, so a corrected prefix is not combined with unrecomputed later history.
 
 This refinement was accepted by Kazim Yigit Ablay as part of the consolidated T03 design on November 8. It adds revision retention, manifest checks and potentially longer publication delays for corrections. T03_DESIGN.md records the implementation direction. The submitted SRS remains unchanged and its next revision needs this explicit correction-specific qualification. No runtime consistency or recovery result is asserted.
@@ -43,10 +45,11 @@ This was a design preference, not an experimentally established claim that the i
 
 ## AI assistance and provenance
 
-Codex helped compare publication options and check the visibility policy against FR-33 and NFR-10–NFR-13. Kazim selected whole-run publication and preservation of the prior view. No transaction or availability mechanism has been validated by this record.
+Codex helped compare publication options and check the visibility policy against FR-33 and NFR-10–NFR-13. Kazim selected whole-run publication and preservation of the prior view. No transaction or availability mechanism has been validated by this record. On November 28, 2026, Claude drafted the ADR-0051 cross-reference that Michael Avila asked for in the PR #8 review. It changes no decision.
 
 ## References
 
 - SRS v1.0
 - ADR-0015: Chronological coordination
 - ADR-0016: Whole-meeting runs
+- ADR-0051: Drive bounded runs with a reconciling coordinator
