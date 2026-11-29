@@ -23,7 +23,7 @@ Services exchange serialized values through HTTP APIs. Their Java clients can ex
 
 ## Processing
 
-The coordinator groups consecutive whole meetings up to a configurable meeting count. Records prepares the selected inputs before analysis begins. Official meeting date determines processing order, and each meeting's analysis finishes before the next meeting starts.
+The coordinator groups consecutive whole meetings up to a configurable meeting count. Each run fixes a document selection and may declare meetings to skip before acquisition. Records retains all originals and prepares only the selected inputs before analysis begins. Official meeting date determines processing order, and each meeting's analysis finishes before the next meeting starts.
 
 Native extraction is preferred when it recovers the required content. OCR handles ordinary scans as well as maps and graphics. Preparation retains the exact source association, text and locations needed for later evidence references. A successful download is not proof of successful extraction.
 
@@ -37,7 +37,7 @@ Original files use persistent storage, while PostgreSQL holds their references, 
 
 Analysis saves immutable meeting revisions in its own schema, including finding kinds, dates, evidence, issue mentions and associations. A durable analyze-meeting operation calls the frozen evaluator and commits findings only after validation. Explicit earlier revisions provide prior-issue context. Internal reads and verified trial imports are implemented. The coordinator controls cross-meeting ordering and publication. The [analysis operations guide](../../development/ANALYSIS_OPERATIONS.md) describes the implemented interface.
 
-The coordinator exposes a publication manifest containing exact source versions and analysis revisions. Release 1 consumers must enforce membership from it. The coordinator advances the published view after a bounded run succeeds. Users keep access to the previous view during processing or failure. Historical correction and rebuilding remain planned. The [coordinator guide](../../development/COORDINATOR_RUNS.md) describes run control and publication.
+The coordinator exposes a publication manifest containing exact source versions, pinned preparation IDs and analysis revisions. Source roles distinguish analysis inputs from retained-only originals. Carried-forward meetings keep their original references. Release 1 consumers must enforce membership from it. The coordinator advances the published view after a bounded run succeeds. Users keep access to the previous view during processing or failure. Historical correction and rebuilding remain planned. The [coordinator guide](../../development/COORDINATOR_RUNS.md) describes run control and publication.
 
 ## Evidence and issue history
 

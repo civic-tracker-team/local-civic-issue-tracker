@@ -49,7 +49,21 @@ The loopback option permits local HTTP. Communication across machines requires H
 
 ## Commands and reads
 
-POST `/internal/v1/preparation-operations` accepts `operationId`, `acquisitionOperationId`, `profileId` and optional `runId`, `freshRevision` and `replacesOperationId`. Its acquisition must have succeeded. Records saves the exact input versions and resolved profile at acceptance. Repeating an equivalent command returns the same operation.
+POST `/internal/v1/preparation-operations` accepts `operationId`, `acquisitionOperationId`, `profileId` and optional `runId`, `freshRevision`, `replacesOperationId` and `documentSelection`. Its acquisition must have succeeded. Records saves the exact input versions and resolved profile at acceptance. Repeating an equivalent command returns the same operation.
+
+`documentSelection` chooses which acquired originals the operation prepares:
+
+| Value | Selected inputs |
+|---|---|
+| Omitted or null | Every acquired original, preserving legacy behavior |
+| `AGENDA_MINUTES` | Document-list entries whose portal template is exactly Agenda or Minutes, ignoring case |
+| `AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS` | Agenda and Minutes plus the lowest-position attachment-history entry for each non-null item ID |
+
+Attachment titles do not affect the rule. HTML Packet, Packet, Notice of Cancellation, Mini-Packet and unknown meeting templates are retained but excluded from both named selections. Later attachments are also excluded. Records evaluates the rule against that acquisition's ordinal order when it freezes the input list, before opening or preparing files.
+
+A changed selection on replay returns 409 `OPERATION_INPUT_CONFLICT`. A changed selection on replacement returns 409 `REPLACEMENT_WORK_CONFLICT`. Missing Agenda or Minutes adds `SELECTION_WITHOUT_AGENDA` or `SELECTION_WITHOUT_MINUTES`. `SELECTION_COUNTS:agenda=<n>,minutes=<n>,itemDocuments=<n>,excluded=<n>` records the counts. An empty selection succeeds with `NO_SELECTED_ORIGINALS` and no result rows.
+
+The selection is outside the preparation specification and fingerprint. Two selections using the same original version, artifact and profile can reuse the same sealed preparation, including Agenda and Minutes when a coordinator run falls back to the smaller selection. `freshRevision=true` still requests a new revision.
 
 GET `/internal/v1/operations/{id}/preparations` returns successful result references. Each identifies the acquired input, document, original version, prepared revision and profile fingerprint. A successful acquisition with no originals produces an explicit empty preparation result.
 
@@ -65,9 +79,19 @@ Citation offsets are zero-based Unicode code points with an exclusive end. Java 
 
 Native text is preferred, but an isolated title or page-number footer does not establish that the body was recovered. The automatic path preserves useful native text and recognizes uncovered image content. Composite, clipped, rotated or overlaid images use rendering when direct extraction would lose visible content.
 
-Painted paths and shading can contain outlined text or map content. Mixed native/vector pages therefore need an explicit routing selection. Without useful native body text, vector content uses a full-page render. The conservative check can also flag decoration, table rules and underlines.
+Painted paths and shading can contain outlined text or map content. Mixed native/vector pages require either an explicit routing selection or the profile policy below. Without useful native body text, vector content uses a full-page render. The conservative check can also flag decoration, table rules and underlines.
 
 A profile's `routing` entries specify `version-id`, one-based `page`, `route` and `reason`. Routes are AUTO, NATIVE, OCR, EMPTY and NON_TEXT. OCR can select normalized page regions using x, y, width and height. Explicit selections retain their reasons. A NATIVE selection cannot create text absent from the source layer.
+
+Set `records.preparation.profiles.<id>.ambiguous-pages` to `FAIL` or `FULL_PAGE_OCR`. Omission preserves `FAIL`: an AUTO page with usable native body text and vector content, or an image overlapping that text, fails with `PREPARATION_ROUTING_REQUIRED`. An unknown setting fails configuration binding at startup.
+
+With `FULL_PAGE_OCR`, those pages use the existing full-page rendering and recognition path. The unit has disposition `OCR` and note `AMBIGUOUS_PAGE_FULL_OCR`. Native text remains available as an unselected alternative. Explicit page routing still takes precedence; unambiguous native pages, direct single-image pages and white empty pages keep their existing behavior.
+
+```properties
+records.preparation.profiles.default.ambiguous-pages=FULL_PAGE_OCR
+```
+
+A profile with this setting has its own fingerprint and does not reuse revisions sealed under the same profile without it. Profiles with no setting preserve their earlier serialized specification and fingerprint. The pipeline remains `native-first-4`.
 
 Sealed revisions are immutable. Database triggers refuse changes to a sealed revision and its units and segments, including from the runtime role, while unsealed revisions remain writable so that an interrupted preparation can resume. Reuse requires the same original version, artifact and complete profile. A changed profile or `freshRevision=true` creates another revision. The current pipeline, `native-first-4`, also preserves leading empty HTML table columns. Revisions sealed under an earlier pipeline keep their original text and stay readable by `preparationId`. A new operation UUID uses that fingerprint, while replaying an earlier operation returns its original result. Repreparation does not automatically rebuild published analysis.
 
