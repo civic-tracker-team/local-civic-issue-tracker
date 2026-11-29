@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import org.civictracker.analysis.model.LlamaModelClient;
 import org.civictracker.analysis.model.ModelClient;
 import org.civictracker.analysis.records.PreparedMeetingReader;
+import tools.jackson.databind.node.ObjectNode;
 
 /** A developer command, separate from Spring HTTP startup and production processing. */
 public final class EvaluationCli {
@@ -32,13 +33,26 @@ public final class EvaluationCli {
       String runtimeBuild,
       int outputTokens,
       int seed,
-      ModelClient.Sampling sampling) {}
+      ModelClient.Sampling sampling,
+      int contentPageSize) {
+    public Configuration {
+      if (contentPageSize < 1)
+        throw new IllegalArgumentException("Positive content page size required");
+    }
+  }
+
+  /** Defaults only the optional content size; other configuration fields remain strict. */
+  public static Configuration readConfiguration(String json) {
+    var value = EvaluationJson.MAPPER.readTree(json);
+    if (value instanceof ObjectNode object && !object.has("contentPageSize"))
+      object.put("contentPageSize", 20);
+    return EvaluationJson.MAPPER.treeToValue(value, Configuration.class);
+  }
 
   public static void main(String[] args) throws Exception {
     if (args.length != 3)
       throw new IllegalArgumentException("Usage: evaluate CONFIG OUTPUT ADMISSION");
-    var configuration =
-        EvaluationJson.MAPPER.readValue(Files.readString(Path.of(args[0])), Configuration.class);
+    var configuration = readConfiguration(Files.readString(Path.of(args[0])));
     if (configuration.recordsUser().contains(":"))
       throw new IllegalArgumentException("Invalid records user");
     String secret = requiredEnvironment(configuration.recordsPasswordEnv());
@@ -54,7 +68,8 @@ public final class EvaluationCli {
                 configuration.recordsBase(),
                 Duration.ofSeconds(configuration.recordsTimeoutSeconds()),
                 auth),
-            configuration.pageSize());
+            configuration.pageSize(),
+            configuration.contentPageSize());
     var input = reader.readPinned(configuration.selection());
     Path modelPath = Path.of(configuration.modelPath()).toAbsolutePath().normalize();
     var digest = MessageDigest.getInstance("SHA-256");

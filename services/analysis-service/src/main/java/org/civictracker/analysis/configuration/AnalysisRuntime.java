@@ -63,7 +63,8 @@ public class AnalysisRuntime {
             URI.create(required("analysis.records.base-url")),
             timeout("analysis.records.timeout-seconds"),
             auth),
-        environment.getProperty("analysis.records.page-size", Integer.class, 100));
+        environment.getProperty("analysis.records.page-size", Integer.class, 100),
+        environment.getProperty("analysis.records.content-page-size", Integer.class, 20));
   }
 
   @Bean

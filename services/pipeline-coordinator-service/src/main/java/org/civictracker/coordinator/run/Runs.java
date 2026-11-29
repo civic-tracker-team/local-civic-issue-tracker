@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.civictracker.coordinator.config.CoordinatorRuntime;
 import org.civictracker.coordinator.config.CoordinatorSettings;
 import org.civictracker.coordinator.owners.AnalysisClient;
+import org.civictracker.coordinator.owners.Original;
 import org.civictracker.coordinator.owners.OwnerRejected;
 import org.civictracker.coordinator.owners.OwnerStatus;
 import org.civictracker.coordinator.owners.OwnerUnreachable;
@@ -31,6 +32,7 @@ import org.civictracker.coordinator.persistence.RunMeetingEntity;
 import org.civictracker.coordinator.persistence.RunSlotEntity;
 import org.civictracker.coordinator.publication.Manifest;
 import org.civictracker.coordinator.publication.PublishedMeeting;
+import org.civictracker.coordinator.publication.SourceRole;
 import org.civictracker.coordinator.publication.SourceVersion;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,8 @@ public class Runs {
         }
         return view(existing);
       }
+      if (command.documentSelection() == null)
+        throw new RunProblem(400, "DOCUMENT_SELECTION_REQUIRED");
       if (slot.runId != null) {
         throw new RunProblem(409, "RUN_ACTIVE", slot.runId);
       }
@@ -97,6 +101,8 @@ public class Runs {
       r.rangeFrom = command.from();
       r.rangeTo = command.to();
       r.committeeIds = json.writeValueAsString(command.committeeIds());
+      r.documentSelection = command.documentSelection();
+      r.declaredSkips = json.writeValueAsString(command.skips());
       r.maxMeetings = settings.maxMeetings();
       r.preparationProfileId = runtime.preparationProfileId();
       r.basePublicationId = baseId;
@@ -202,7 +208,7 @@ public class Runs {
         r.haltOperationId = null;
         r.haltedAt = null;
         clearObservation(r);
-        event(r, RunEventEntity.Kind.SKIPPED, maintainer, reason);
+        event(r, RunEventEntity.Kind.SKIPPED, maintainer, reason, m.id.ordinal());
         entities.flush();
         return view(r);
       });
@@ -392,6 +398,7 @@ public class Runs {
           row.disposition = meeting.disposition();
           row.revisionId = meeting.revisionId();
           row.skipReason = meeting.skipReason();
+          row.documentSelection = meeting.documentSelection();
           entities.persist(row);
           for (var source : meeting.sources()) {
             var value = new PublicationSourceEntity();
@@ -399,6 +406,8 @@ public class Runs {
                 new PublicationSourceEntity.Key(
                     publication.id, meeting.meetingId(), source.versionId());
             value.documentId = source.documentId();
+            value.role = source.role();
+            value.preparationId = source.preparationId();
             entities.persist(value);
           }
         }
@@ -484,6 +493,7 @@ public class Runs {
                       p.acquiredAttempt()),
                   facts.runId(),
                   facts.preparationProfileId(),
+                  facts.command().documentSelection(),
                   replaces);
       case Step.Analyze a -> runtime.analysis().analyze(Objects.requireNonNull(a.frozenRequest()));
       default -> throw new IllegalStateException("Publication is not an owner command");
@@ -499,18 +509,20 @@ public class Runs {
       case Step.Acquire a ->
           new AcquisitionFact(
               RunPlan.afterAcquisition(a.meeting(), runtime.records().originals(id)));
-      case Step.Prepare p ->
-          new PreparationFact(
-              RunPlan.pins(
-                  runtime
-                      .records()
-                      .originals(
-                          RunPlan.operationId(
-                              facts.runId(),
-                              StepKind.ACQUIRE,
-                              p.meeting().meetingId(),
-                              p.acquiredAttempt())),
-                  runtime.records().preparations(id)));
+      case Step.Prepare p -> {
+        var originals =
+            runtime
+                .records()
+                .originals(
+                    RunPlan.operationId(
+                        facts.runId(),
+                        StepKind.ACQUIRE,
+                        p.meeting().meetingId(),
+                        p.acquiredAttempt()));
+        yield new PreparationFact(
+            RunPlan.afterPreparation(p.meeting(), originals, runtime.records().preparations(id)),
+            originals);
+      }
       case Step.Analyze a -> {
         if (status.revisionId() == null) {
           throw new PlanRejected("FACT_CONFLICT");
@@ -575,7 +587,14 @@ public class Runs {
             m.meetingDate = planned.date();
             m.title = planned.title();
             m.cancellationEvidence = planned.cancellationEvidence();
-            m.progress = ProgressState.DISCOVERED;
+            var skip = snapshot.facts.command().declaredSkip(planned.officialId());
+            if (skip.isPresent()) {
+              m.progress = ProgressState.SKIPPED;
+              m.skipReason = skip.get().reason();
+              m.skippedBy = r.acceptedBy;
+              m.skippedAt = r.acceptedAt;
+              event(r, RunEventEntity.Kind.SKIPPED, r.acceptedBy, m.skipReason, planned.ordinal());
+            } else m.progress = ProgressState.DISCOVERED;
             entities.persist(m);
           }
           r.discovered = true;
@@ -591,21 +610,33 @@ public class Runs {
         }
         case PreparationFact preparation -> {
           var m = meeting(r.id, ordinal(step));
-          for (int n = 0; n < preparation.pins.size(); n++) {
-            var p = preparation.pins.get(n);
+          var pins =
+              preparation.progress instanceof Progress.Prepared selected
+                  ? selected.pins()
+                  : List.<Pin>of();
+          var byItem =
+              pins.stream()
+                  .collect(java.util.stream.Collectors.toMap(Pin::acquisitionItemId, p -> p));
+          for (int n = 0; n < preparation.originals.size(); n++) {
+            var original = preparation.originals.get(n);
+            var pin = byItem.get(original.acquisitionItemId());
             var row = new RunInputEntity();
-            row.id = new RunInputEntity.Key(r.id, m.id.ordinal(), p.acquisitionItemId());
+            row.id = new RunInputEntity.Key(r.id, m.id.ordinal(), original.acquisitionItemId());
             row.inputOrder = n;
-            row.documentId = p.documentId();
-            row.versionId = p.versionId();
-            row.artifactId = p.artifactId();
-            row.sha256 = p.sha256();
-            row.byteLength = p.byteLength();
-            row.preparationId = p.preparationId();
-            row.profileFingerprint = p.profileFingerprint();
+            row.documentId = original.documentId();
+            row.versionId = original.versionId();
+            row.artifactId = original.artifactId();
+            row.sha256 = original.sha256();
+            row.byteLength = original.byteLength();
+            row.role = pin == null ? SourceRole.RETAINED_ONLY : SourceRole.ANALYSIS_INPUT;
+            row.preparationId = pin == null ? null : pin.preparationId();
+            row.profileFingerprint = pin == null ? null : pin.profileFingerprint();
             entities.persist(row);
           }
-          m.progress = ProgressState.PREPARED;
+          if (preparation.progress instanceof Progress.NoInputs none) {
+            m.progress = ProgressState.NO_INPUTS;
+            m.noInputReason = none.reason();
+          } else m.progress = ProgressState.PREPARED;
         }
         case AnalysisFact analysis -> {
           var m = meeting(r.id, ordinal(step));
@@ -638,10 +669,25 @@ public class Runs {
             || m.progress == ProgressState.PREPARED
             || m.progress == ProgressState.ANALYZED;
       }
-      case PreparationFact p ->
-          m.progress == ProgressState.PREPARED || m.progress == ProgressState.ANALYZED
-              ? pins(r.id, m.id.ordinal()).equals(p.pins)
-              : null;
+      case PreparationFact p -> {
+        if (m.progress == ProgressState.ACQUIRED) yield null;
+        Progress recorded =
+            switch (m.progress) {
+              case PREPARED, ANALYZED ->
+                  new Progress.Prepared(pins(r.id, m.id.ordinal()), retained(r.id, m.id.ordinal()));
+              case NO_INPUTS ->
+                  new Progress.NoInputs(m.noInputReason, retained(r.id, m.id.ordinal()));
+              case SKIPPED ->
+                  new Progress.Skipped(
+                      m.skipReason,
+                      m.skippedBy,
+                      m.skippedAt,
+                      pins(r.id, m.id.ordinal()),
+                      retained(r.id, m.id.ordinal()));
+              default -> null;
+            };
+        yield Objects.equals(recorded, p.progress);
+      }
       case AnalysisFact a ->
           m.progress == ProgressState.ANALYZED ? Objects.equals(m.revisionId, a.revisionId) : null;
       default -> throw new IllegalStateException("Unexpected discovery fact");
@@ -816,7 +862,9 @@ public class Runs {
             r.sourceId,
             r.rangeFrom,
             r.rangeTo,
-            json.readValue(r.committeeIds, new TypeReference<List<String>>() {}));
+            json.readValue(r.committeeIds, new TypeReference<List<String>>() {}),
+            r.documentSelection,
+            json.readValue(r.declaredSkips, new TypeReference<List<DeclaredSkip>>() {}));
     Optional<List<MeetingFacts>> meetings = Optional.empty();
     if (r.discovered) {
       meetings =
@@ -824,15 +872,17 @@ public class Runs {
               meetingRows(r.id).stream()
                   .map(m -> {
                     var pins = pins(r.id, m.id.ordinal());
+                    var retained = retained(r.id, m.id.ordinal());
                     Progress progress =
                         switch (m.progress) {
                           case DISCOVERED -> new Progress.Discovered();
                           case ACQUIRED -> new Progress.Acquired();
-                          case PREPARED -> new Progress.Prepared(pins);
-                          case ANALYZED -> new Progress.Analyzed(pins, m.revisionId);
-                          case NO_INPUTS -> new Progress.NoInputs(m.noInputReason);
+                          case PREPARED -> new Progress.Prepared(pins, retained);
+                          case ANALYZED -> new Progress.Analyzed(pins, m.revisionId, retained);
+                          case NO_INPUTS -> new Progress.NoInputs(m.noInputReason, retained);
                           case SKIPPED ->
-                              new Progress.Skipped(m.skipReason, m.skippedBy, m.skippedAt, pins);
+                              new Progress.Skipped(
+                                  m.skipReason, m.skippedBy, m.skippedAt, pins, retained);
                         };
                     var planned =
                         new PlannedMeeting(
@@ -904,12 +954,15 @@ public class Runs {
                     m.revisionId,
                     sources.stream()
                         .filter(s -> s.id.meetingId().equals(m.id.meetingId()))
-                        .map(s -> new SourceVersion(s.documentId, s.id.versionId()))
+                        .map(s ->
+                            new SourceVersion(
+                                s.documentId, s.id.versionId(), s.role, s.preparationId))
                         .sorted(
                             Comparator.comparing(SourceVersion::documentId)
                                 .thenComparing(SourceVersion::versionId))
                         .toList(),
-                    m.skipReason))
+                    m.skipReason,
+                    m.documentSelection))
             .toList();
     return new PublicationBase(id, meetings, coverage);
   }
@@ -925,7 +978,9 @@ public class Runs {
   private List<Pin> pins(UUID id, int ordinal) {
     return entities
         .createQuery(
-            "from RunInputEntity where id.runId=:id and id.ordinal=:ordinal order by inputOrder",
+            "from RunInputEntity where id.runId=:id and id.ordinal=:ordinal and"
+                + " role=org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT order"
+                + " by inputOrder",
             RunInputEntity.class)
         .setParameter("id", id)
         .setParameter("ordinal", ordinal)
@@ -944,6 +999,28 @@ public class Runs {
         .toList();
   }
 
+  private List<RetainedOriginal> retained(UUID id, int ordinal) {
+    return entities
+        .createQuery(
+            "from RunInputEntity where id.runId=:id and id.ordinal=:ordinal and"
+                + " role=org.civictracker.coordinator.publication.SourceRole.RETAINED_ONLY order by"
+                + " inputOrder",
+            RunInputEntity.class)
+        .setParameter("id", id)
+        .setParameter("ordinal", ordinal)
+        .getResultList()
+        .stream()
+        .map(p ->
+            new RetainedOriginal(
+                p.id.acquisitionItemId(),
+                p.documentId,
+                p.versionId,
+                p.artifactId,
+                p.sha256,
+                p.byteLength))
+        .toList();
+  }
+
   private RunEntity required(UUID id) {
     var r = entities.find(RunEntity.class, id);
     if (r == null) {
@@ -958,7 +1035,13 @@ public class Runs {
   }
 
   private void event(RunEntity r, RunEventEntity.Kind kind, String maintainer, String detail) {
+    event(r, kind, maintainer, detail, null);
+  }
+
+  private void event(
+      RunEntity r, RunEventEntity.Kind kind, String maintainer, String detail, Integer ordinal) {
     var e = new RunEventEntity();
+    e.meetingOrdinal = ordinal;
     e.runId = r.id;
     e.kind = kind;
     e.haltId = r.haltId;
@@ -1007,7 +1090,7 @@ public class Runs {
     };
   }
 
-  private static StartRun validated(StartRun command, String maintainer) {
+  private StartRun validated(StartRun command, String maintainer) {
     if (command == null
         || command.runId() == null
         || command.sourceId() == null
@@ -1021,12 +1104,28 @@ public class Runs {
         || maintainer.isBlank()) {
       throw new RunProblem(400, "INVALID_RUN_REQUEST");
     }
+    if (command.skips().size() > settings.maxMeetings())
+      throw new RunProblem(400, "INVALID_SKIP_LIST");
+    var ids = new java.util.HashSet<String>();
+    var skips = new java.util.ArrayList<DeclaredSkip>();
+    for (var skip : command.skips()) {
+      if (skip.officialId() == null
+          || skip.officialId().isBlank()
+          || skip.reason() == null
+          || skip.reason().isBlank()
+          || skip.reason().length() > 500
+          || !ids.add(skip.officialId().strip())) throw new RunProblem(400, "INVALID_SKIP_LIST");
+      skips.add(new DeclaredSkip(skip.officialId().strip(), skip.reason()));
+    }
+    skips.sort(Comparator.comparing(DeclaredSkip::officialId));
     return new StartRun(
         command.runId(),
         command.sourceId(),
         command.from(),
         command.to(),
-        command.committeeIds().stream().sorted().toList());
+        command.committeeIds().stream().sorted().toList(),
+        command.documentSelection(),
+        skips);
   }
 
   private static String sha256(String value) {
@@ -1047,7 +1146,7 @@ public class Runs {
 
   private record AcquisitionFact(Progress progress) implements Fact {}
 
-  private record PreparationFact(List<Pin> pins) implements Fact {}
+  private record PreparationFact(Progress progress, List<Original> originals) implements Fact {}
 
   private record AnalysisFact(UUID revisionId) implements Fact {}
 }

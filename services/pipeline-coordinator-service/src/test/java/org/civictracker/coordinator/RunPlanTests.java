@@ -63,6 +63,28 @@ class RunPlanTests {
   }
 
   @Test
+  void declaredSkipsStillCountTowardTheDiscoveryLimit() {
+    var command =
+        new StartRun(
+            runId,
+            "synthetic",
+            date(1),
+            date(31),
+            List.of("council"),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of(new org.civictracker.coordinator.run.DeclaredSkip("A", "Known duplicate")));
+    var error =
+        assertThrows(
+            PlanRejected.class,
+            () ->
+                RunPlan.plan(
+                    command,
+                    1,
+                    List.of(found(10, "A", date(1), null), found(11, "B", date(2), null))));
+    assertEquals("RANGE_EXCEEDS_LIMIT", error.code);
+  }
+
+  @Test
   void exactLimitAndInclusiveRangeBoundariesAreAccepted() throws Exception {
     var result =
         RunPlan.plan(
@@ -190,14 +212,14 @@ class RunPlanTests {
   void pinJoinKeepsRecordsDocumentOrderWhenItemIdsAreNotAscending() throws Exception {
     var originals = List.of(original(4), original(1), original(3));
     var preparations = List.of(prepared(1), prepared(3), prepared(4));
-    assertEquals(List.of(pin(4), pin(1), pin(3)), RunPlan.pins(originals, preparations));
+    assertEquals(List.of(pin(4), pin(1), pin(3)), selectedPins(originals, preparations));
   }
 
   @Test
   void pinJoinIsABijectionPreservingOriginalBytesAndPreparedTextReferences() throws Exception {
     var originals = List.of(original(2), original(1));
     var prepared = List.of(prepared(1), prepared(2));
-    var result = RunPlan.pins(originals, prepared);
+    var result = selectedPins(originals, prepared);
     assertEquals(List.of(pin(2), pin(1)), result);
     assertThrows(UnsupportedOperationException.class, () -> result.clear());
   }
@@ -205,7 +227,16 @@ class RunPlanTests {
   @Test
   void pinJoinRejectsEveryMissingDuplicateAndConflictingMembershipCase() {
     pinRejected(List.of(), List.of());
-    pinRejected(List.of(original(1)), List.of());
+    assertEquals(
+        "NO_SELECTED_INPUTS",
+        assertThrows(
+                PlanRejected.class,
+                () ->
+                    RunPlan.afterPreparation(
+                        row(0, 1, new Progress.Acquired()).meeting(),
+                        List.of(original(1)),
+                        List.of()))
+            .code);
     pinRejected(List.of(original(1)), List.of(prepared(2)));
     pinRejected(List.of(original(1), original(2)), List.of(prepared(1), prepared(1)));
     pinRejected(List.of(original(1), original(1)), List.of(prepared(1), prepared(2)));
@@ -348,14 +379,24 @@ class RunPlanTests {
             Disposition.SKIPPED),
         manifest.meetings().stream().map(PublishedMeeting::disposition).toList());
     assertEquals(
-        List.of(new SourceVersion(pin(1).documentId(), pin(1).versionId())),
+        List.of(
+            new SourceVersion(
+                pin(1).documentId(),
+                pin(1).versionId(),
+                org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT,
+                pin(1).preparationId())),
         manifest.meetings().get(1).sources());
     assertEquals(id(91), manifest.meetings().get(1).revisionId());
     assertNull(manifest.meetings().get(2).revisionId());
     assertTrue(manifest.meetings().get(2).sources().isEmpty());
     assertEquals("Synthetic reason", manifest.meetings().getLast().skipReason());
     assertEquals(
-        List.of(new SourceVersion(pin(2).documentId(), pin(2).versionId())),
+        List.of(
+            new SourceVersion(
+                pin(2).documentId(),
+                pin(2).versionId(),
+                org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT,
+                pin(2).preparationId())),
         manifest.meetings().getLast().sources());
   }
 
@@ -402,7 +443,57 @@ class RunPlanTests {
   void pinRejected(List<Original> originals, List<Prepared> prepared) {
     assertEquals(
         "PIN_JOIN_MISMATCH",
-        assertThrows(PlanRejected.class, () -> RunPlan.pins(originals, prepared)).code);
+        assertThrows(PlanRejected.class, () -> selectedPins(originals, prepared)).code);
+  }
+
+  static List<Pin> selectedPins(List<Original> originals, List<Prepared> prepared)
+      throws PlanRejected {
+    return ((Progress.Prepared)
+            RunPlan.afterPreparation(
+                new PlannedMeeting(0, id(99), "test", date(1), "Synthetic", false),
+                originals,
+                prepared))
+        .pins();
+  }
+
+  @Test
+  void subsetJoinRetainsOriginalsAndUsesOriginalOrder() throws Exception {
+    var result =
+        assertInstanceOf(
+            Progress.Prepared.class,
+            RunPlan.afterPreparation(
+                row(0, 1, new Progress.Acquired()).meeting(),
+                List.of(original(3), original(1), original(2)),
+                List.of(prepared(2), prepared(3))));
+    assertEquals(List.of(pin(3), pin(2)), result.pins());
+    assertEquals(
+        List.of(original(1).versionId()),
+        result.retained().stream()
+            .map(org.civictracker.coordinator.run.RetainedOriginal::versionId)
+            .toList());
+    var meeting = new PlannedMeeting(0, id(99), "test", date(1), "Cancelled", true);
+    var cancelled =
+        assertInstanceOf(
+            Progress.NoInputs.class,
+            RunPlan.afterPreparation(meeting, List.of(original(1)), List.of()));
+    assertEquals(NoInputReason.CANCELLED, cancelled.reason());
+    assertEquals(1, cancelled.retained().size());
+    assertThrows(UnsupportedOperationException.class, () -> result.retained().clear());
+  }
+
+  @Test
+  void manifestPrefersAnalysisInputWhenAnotherItemRetainsTheSameVersion() {
+    var p = pin(1);
+    var retained =
+        new org.civictracker.coordinator.run.RetainedOriginal(
+            id(999), p.documentId(), p.versionId(), p.artifactId(), p.sha256(), p.byteLength());
+    var row = row(0, 1, new Progress.Analyzed(List.of(p), id(92), List.of(retained)));
+    var source = RunPlan.manifest(facts(List.of(row))).meetings().getFirst().sources();
+    assertEquals(1, source.size());
+    assertEquals(
+        org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT,
+        source.getFirst().role());
+    assertEquals(p.preparationId(), source.getFirst().preparationId());
   }
 
   RunFacts facts(List<MeetingFacts> meetings) {
@@ -473,7 +564,12 @@ class RunPlanTests {
         "Synthetic",
         disposition,
         revision,
-        List.of(new SourceVersion(id(500 + n), id(600 + n))),
+        List.of(
+            new SourceVersion(
+                id(500 + n),
+                id(600 + n),
+                org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT,
+                id(700 + n))),
         null);
   }
 }

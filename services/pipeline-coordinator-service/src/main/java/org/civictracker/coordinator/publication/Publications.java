@@ -80,12 +80,15 @@ public class Publications {
                     m.revisionId,
                     sources.stream()
                         .filter(s -> s.id.meetingId().equals(m.id.meetingId()))
-                        .map(s -> new SourceVersion(s.documentId, s.id.versionId()))
+                        .map(s ->
+                            new SourceVersion(
+                                s.documentId, s.id.versionId(), s.role, s.preparationId))
                         .sorted(
                             Comparator.comparing(SourceVersion::documentId)
                                 .thenComparing(SourceVersion::versionId))
                         .toList(),
-                    m.skipReason))
+                    m.skipReason,
+                    m.documentSelection))
             .toList();
     return new Manifest(id, publication.runId, publication.previousId, coverage, meetings);
   }

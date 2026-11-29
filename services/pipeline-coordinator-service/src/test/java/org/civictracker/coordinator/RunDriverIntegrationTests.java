@@ -87,7 +87,9 @@ class RunDriverIntegrationTests {
             "synthetic",
             LocalDate.of(2026, 1, 1),
             LocalDate.of(2026, 1, 31),
-            List.of("council"));
+            List.of("council"),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of());
     runs.start(command, "maintainer");
     var blocked =
         await(
@@ -129,7 +131,9 @@ class RunDriverIntegrationTests {
               "synthetic",
               LocalDate.of(2026, 1, 1),
               LocalDate.of(2026, 1, 31),
-              List.of("council"));
+              List.of("council"),
+              org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+              List.of());
       runs.start(c, "maintainer");
       var result =
           await(c.runId(), r -> r.state() == RunState.PUBLISHED || r.state() == RunState.HALTED);

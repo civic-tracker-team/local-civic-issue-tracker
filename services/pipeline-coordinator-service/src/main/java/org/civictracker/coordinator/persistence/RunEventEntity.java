@@ -25,6 +25,7 @@ public class RunEventEntity extends AssignedEntity {
   public Kind kind;
 
   public Integer haltId;
+  public Integer meetingOrdinal;
   public String maintainer;
   public String detail;
   public Instant at;

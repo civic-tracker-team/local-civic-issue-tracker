@@ -4,11 +4,14 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.util.UUID;
+import org.civictracker.coordinator.publication.SourceRole;
 
 @Entity
 @Table(name = "run_input", schema = "coordinator")
@@ -46,6 +49,10 @@ public class RunInputEntity
   public String sha256;
 
   public long byteLength;
+
+  @Enumerated(EnumType.STRING)
+  public SourceRole role;
+
   public UUID preparationId;
 
   @Column(length = 64)

@@ -11,6 +11,7 @@ import org.civictracker.analysis.configuration.AnalysisRuntime;
 import org.civictracker.analysis.evaluation.EvaluationJson;
 import org.civictracker.analysis.evaluation.EvaluationRunner;
 import org.civictracker.analysis.model.ModelClient;
+import org.civictracker.analysis.records.InputMismatch;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -90,7 +91,9 @@ public class AnalysisOperationWorker implements SmartLifecycle {
             operation.attemptId,
             saving
                 ? error instanceof SaveRejected rejected ? rejected.code().name() : "SAVE_FAILED"
-                : evaluating ? "RUNTIME_FAILED" : "INPUT_READ_FAILED");
+                : evaluating
+                    ? "RUNTIME_FAILED"
+                    : error instanceof InputMismatch ? "INPUT_MISMATCH" : "INPUT_READ_FAILED");
       if (error instanceof InterruptedException) Thread.currentThread().interrupt();
     }
     return true;

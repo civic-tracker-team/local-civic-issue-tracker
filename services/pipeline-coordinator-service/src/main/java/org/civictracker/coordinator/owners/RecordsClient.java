@@ -2,12 +2,14 @@ package org.civictracker.coordinator.owners;
 
 import static org.civictracker.coordinator.owners.OwnerHttp.*;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.civictracker.coordinator.run.DocumentSelection;
 import org.civictracker.coordinator.run.StartRun;
 
 /** Calls records through its operation API and retained result pages. */
@@ -53,9 +55,20 @@ public final class RecordsClient {
 
   public void prepare(UUID opId, UUID acquisitionId, UUID runId, String profileId, UUID replaces)
       throws OwnerRejected, OwnerUnreachable {
+    prepare(opId, acquisitionId, runId, profileId, null, replaces);
+  }
+
+  public void prepare(
+      UUID opId,
+      UUID acquisitionId,
+      UUID runId,
+      String profileId,
+      DocumentSelection selection,
+      UUID replaces)
+      throws OwnerRejected, OwnerUnreachable {
     http.post(
         "/internal/v1/preparation-operations",
-        new Preparation(opId, acquisitionId, runId, profileId, false, replaces));
+        new Preparation(opId, acquisitionId, runId, profileId, false, replaces, selection));
   }
 
   public List<DiscoveredMeeting> meetings(UUID discoveryId) throws OwnerRejected, OwnerUnreachable {
@@ -116,5 +129,6 @@ public final class RecordsClient {
       UUID runId,
       String profileId,
       boolean freshRevision,
-      UUID replacesOperationId) {}
+      UUID replacesOperationId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) DocumentSelection documentSelection) {}
 }

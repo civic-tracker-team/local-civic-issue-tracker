@@ -95,7 +95,9 @@ class CoordinatorHttpTests {
         "synthetic",
         LocalDate.of(2026, 1, 1),
         LocalDate.of(2026, 1, 31),
-        List.of("council"));
+        List.of("council"),
+        org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+        List.of());
   }
 
   JsonNode read(HttpResponse<String> response) {
@@ -251,8 +253,17 @@ class CoordinatorHttpTests {
                 command.sourceId(),
                 command.to(),
                 command.from(),
-                command.committeeIds()),
-            new StartRun(command.runId(), "", command.from(), command.to(), List.of()))) {
+                command.committeeIds(),
+                org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+                List.of()),
+            new StartRun(
+                command.runId(),
+                "",
+                command.from(),
+                command.to(),
+                List.of(),
+                org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+                List.of()))) {
       var response = send("POST", "/runs", "maintainer", bad, token);
       assertEquals(400, response.statusCode(), response.body());
       var body = read(response);
@@ -275,7 +286,13 @@ class CoordinatorHttpTests {
     assertEquals(command.runId().toString(), read(busy).get("activeRunId").stringValue());
     var different =
         new StartRun(
-            command.runId(), "different", command.from(), command.to(), command.committeeIds());
+            command.runId(),
+            "different",
+            command.from(),
+            command.to(),
+            command.committeeIds(),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of());
     var conflict = send("POST", "/runs", "maintainer", different, token);
     assertEquals(409, conflict.statusCode());
     assertEquals("RUN_ID_CONFLICT", read(conflict).get("code").stringValue());

@@ -1,6 +1,7 @@
 package org.civictracker.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.sun.net.httpserver.HttpServer;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.civictracker.analysis.evaluation.EvaluationJson;
 import org.civictracker.analysis.evaluation.JsonHttp;
+import org.civictracker.analysis.records.InputMismatch;
 import org.civictracker.analysis.records.PreparedMeetingReader;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -244,7 +246,10 @@ class PreparedMeetingReaderTests {
         assertEquals(2, input.sources().getFirst().units().size());
         assertEquals(2, input.selectedSegments().size());
         assertEquals(2, pages.get());
-      } else assertThrows(IOException.class, () -> reader.readPinned(selection));
+      } else {
+        var error = assertThrows(IOException.class, () -> reader.readPinned(selection));
+        if (!mode.matches("\\d+")) assertInstanceOf(InputMismatch.class, error);
+      }
     } finally {
       server.stop(0);
     }

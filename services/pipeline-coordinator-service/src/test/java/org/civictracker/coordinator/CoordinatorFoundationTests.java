@@ -69,6 +69,7 @@ class CoordinatorFoundationTests {
     m.frozenRequestJson = "{\"id\":\"synthetic\"}";
     m.frozenRequestSha256 = "b".repeat(64);
     var pin = new RunInputEntity();
+    pin.role = org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT;
     pin.id = new RunInputEntity.Key(r.id, 0, UUID.randomUUID());
     pin.documentId = UUID.randomUUID();
     pin.versionId = UUID.randomUUID();
@@ -93,6 +94,8 @@ class CoordinatorFoundationTests {
     var source = new PublicationSourceEntity();
     source.id = new PublicationSourceEntity.Key(p.id, m.meetingId, pin.versionId);
     source.documentId = pin.documentId;
+    source.role = org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT;
+    source.preparationId = pin.preparationId;
     var event = new RunEventEntity();
     event.runId = r.id;
     event.kind = RunEventEntity.Kind.STARTED;
@@ -146,6 +149,7 @@ class CoordinatorFoundationTests {
           entities.persist(m);
           for (int position = 0; position < ids.size(); position++) {
             var pin = new RunInputEntity();
+            pin.role = org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT;
             pin.id = new RunInputEntity.Key(r.id, 0, ids.get(position));
             pin.inputOrder = position;
             pin.documentId = UUID.randomUUID();
