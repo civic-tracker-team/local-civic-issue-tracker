@@ -103,7 +103,7 @@ Profile settings include `max-pages`, `max-input-bytes`, `max-pixels`, `max-char
 
 An encrypted PDF is prepared when it opens without a password and its permissions allow text extraction, as with a PDF that has only an owner password. A PDF that needs a user password, or forbids text extraction, fails with `PDF_PREPARATION_UNSUPPORTED`. Other encryption, such as certificate security, is not supported, and it can be reported as a general load failure instead.
 
-Records bounds operation inputs, uploads, responses and call duration. OCR independently checks image dimensions, bytes, region counts, text length and response size. Its temporary execution cache has a capacity limit and does not silently discard an execution ID to repeat its inference. Exceeded limits fail visibly rather than return truncated success. These settings are resource controls, not extraction-quality targets.
+Records bounds operation inputs, uploads, responses and call duration. The service-wide `records.preparation.max-inputs` setting (default 20,000) counts every item the acquisition kept, before document selection, so an operation can fail `PREPARATION_INPUT_LIMIT` even when the selection would prepare only a few. OCR independently checks image dimensions, bytes, region counts, text length and response size. Its temporary execution cache has a capacity limit and does not silently discard an execution ID to repeat its inference. Exceeded limits fail visibly rather than return truncated success. These settings are resource controls, not extraction-quality targets.
 
 ## Recovery and tests
 

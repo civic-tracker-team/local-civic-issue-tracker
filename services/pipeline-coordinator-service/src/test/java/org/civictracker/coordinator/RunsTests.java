@@ -835,6 +835,56 @@ class RunsTests {
   }
 
   @Test
+  void latePreparationFactForAMeetingSkippedMeanwhileIsDroppedWithoutFactConflict()
+      throws Exception {
+    var command = command();
+    runs.start(command, "maintainer");
+    for (int n = 0; n < 10 && !"ACQUIRED".equals(firstProgress(command.runId())); n++) {
+      runs.tick();
+    }
+    assertEquals("ACQUIRED", firstProgress(command.runId()));
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    OWNERS.records.beforeReply =
+        request -> {
+          if (request.method().equals("GET") && request.uri().getPath().endsWith("/preparations")) {
+            entered.countDown();
+            await(release);
+          }
+        };
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var pending = pool.submit(runs::tick);
+      try {
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        // The committed outcome of a halt and maintainer skip that land while the result is read.
+        jdbc.update(
+            "update coordinator.run_meeting set progress='SKIPPED',skip_reason='Skipped meanwhile',"
+                + "skipped_by='maintainer',skipped_at=now() where run_id=? and ordinal=0",
+            command.runId());
+        jdbc.update(
+            "update coordinator.run set version=version+1 where id=?", command.runId());
+      } finally {
+        release.countDown();
+      }
+      pending.get(10, TimeUnit.SECONDS);
+    }
+    var view = runs.view(command.runId());
+    assertEquals(RunState.ACTIVE, view.state(), String.valueOf(view.halt()));
+    assertEquals("SKIPPED", view.meetings().getFirst().progress());
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "select count(*) from coordinator.run_input where run_id=? and ordinal=0",
+            Integer.class,
+            command.runId()));
+  }
+
+  private String firstProgress(UUID runId) {
+    var meetings = runs.view(runId).meetings();
+    return meetings.isEmpty() ? null : meetings.getFirst().progress();
+  }
+
+  @Test
   void conflictingConcurrentDiscoveryFactsHaltRatherThanOverwriteTheFirstFact() throws Exception {
     var command = command();
     runs.start(command, "maintainer");

@@ -670,23 +670,17 @@ public class Runs {
             || m.progress == ProgressState.ANALYZED;
       }
       case PreparationFact p -> {
-        if (m.progress == ProgressState.ACQUIRED) yield null;
+        // Only a recorded preparation result can conflict. A skip replaced the meeting's
+        // progress after this fact was read, so the version check below drops the late fact.
         Progress recorded =
             switch (m.progress) {
               case PREPARED, ANALYZED ->
                   new Progress.Prepared(pins(r.id, m.id.ordinal()), retained(r.id, m.id.ordinal()));
               case NO_INPUTS ->
                   new Progress.NoInputs(m.noInputReason, retained(r.id, m.id.ordinal()));
-              case SKIPPED ->
-                  new Progress.Skipped(
-                      m.skipReason,
-                      m.skippedBy,
-                      m.skippedAt,
-                      pins(r.id, m.id.ordinal()),
-                      retained(r.id, m.id.ordinal()));
-              default -> null;
+              case DISCOVERED, ACQUIRED, SKIPPED -> null;
             };
-        yield Objects.equals(recorded, p.progress);
+        yield recorded == null ? null : recorded.equals(p.progress);
       }
       case AnalysisFact a ->
           m.progress == ProgressState.ANALYZED ? Objects.equals(m.revisionId, a.revisionId) : null;

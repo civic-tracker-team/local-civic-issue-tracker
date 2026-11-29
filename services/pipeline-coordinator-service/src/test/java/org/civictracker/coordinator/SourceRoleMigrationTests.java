@@ -12,12 +12,13 @@ import org.junit.jupiter.api.Test;
 /** Exercises the upgrade on isolated, migration-owned fixture tables. */
 class SourceRoleMigrationTests {
   @Test
-  void legacyAndCarriedSourcesGetTheOriginalPreparationAndUnmatchedRowsFail() throws Exception {
+  void legacyAndCarriedSourcesGetTheOriginalPreparationAndUnmatchedOrAmbiguousRowsFail() throws Exception {
     String sql;
     try (var stream = getClass().getResourceAsStream("/db/migration/V5__source_roles.sql")) {
       sql = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
     }
-    for (boolean orphan : List.of(false, true)) {
+    for (String mode : List.of("valid", "orphan", "ambiguous")) {
+      boolean orphan = mode.equals("orphan"), ambiguous = mode.equals("ambiguous");
       String prefix = "t14_" + UUID.randomUUID().toString().replace("-", "") + "_";
       var names =
           List.of(
@@ -153,10 +154,29 @@ class SourceRoleMigrationTests {
                     + "','"
                     + version
                     + "')");
+          if (ambiguous) {
+            // A second published run also pinning m0's version: the backfill cannot choose.
+            statement.execute(
+                "insert into " + schema + "run_meeting values ('" + r1 + "',1,'" + m0 + "')");
+            statement.execute(
+                "insert into "
+                    + schema
+                    + "run_input values ('"
+                    + r1
+                    + "',1,0,'"
+                    + version
+                    + "','"
+                    + prep1
+                    + "','fingerprint')");
+          }
           connection.setAutoCommit(false);
           final String change = migration;
-          if (orphan) {
-            assertThrows(SQLException.class, () -> statement.execute(change));
+          if (orphan || ambiguous) {
+            var failure = assertThrows(SQLException.class, () -> statement.execute(change));
+            assertEquals(
+                ambiguous,
+                failure.getMessage().contains("pinned by more than one published run"),
+                failure.getMessage());
             connection.rollback();
           } else {
             statement.execute(change);

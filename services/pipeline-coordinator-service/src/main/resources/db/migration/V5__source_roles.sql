@@ -19,6 +19,22 @@ ALTER TABLE coordinator.publication_source
 ALTER TABLE coordinator.publication_source ALTER COLUMN role DROP DEFAULT;
 -- Amended 2026-11-28 (PLAN D4): the pinned preparation per source, for search and T10.
 ALTER TABLE coordinator.publication_source ADD COLUMN preparation_id uuid;
+-- Overlap rejection and the manifest's duplicate-meeting check mean one published run pins each
+-- meeting version. Stop rather than guess if existing data breaks that.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM coordinator.publication published
+    JOIN coordinator.run_meeting origin ON origin.run_id=published.run_id
+    JOIN coordinator.run_input input ON input.run_id=origin.run_id AND input.ordinal=origin.ordinal
+    WHERE input.role='ANALYSIS_INPUT'
+    GROUP BY origin.meeting_id,input.version_id
+    HAVING count(DISTINCT published.run_id) > 1
+  ) THEN
+    RAISE EXCEPTION 'A meeting version is pinned by more than one published run';
+  END IF;
+END $$;
 -- Follow the meeting back to the published run that originally pinned this version.
 UPDATE coordinator.publication_source target
 SET preparation_id = (
