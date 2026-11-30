@@ -16,6 +16,7 @@ import org.civictracker.coordinator.owners.Prepared;
 import org.civictracker.coordinator.publication.Disposition;
 import org.civictracker.coordinator.publication.Manifest;
 import org.civictracker.coordinator.publication.PublishedMeeting;
+import org.civictracker.coordinator.publication.SourceRole;
 import org.civictracker.coordinator.publication.SourceVersion;
 
 /** Chooses the next step from saved facts, without I/O or mutable state. */
@@ -128,6 +129,12 @@ public final class RunPlan {
         throw new PlanRejected("MEETING_DUPLICATE");
       }
     }
+    var officialIds =
+        found.stream()
+            .map(DiscoveredMeeting::officialId)
+            .collect(java.util.stream.Collectors.toSet());
+    if (command.skips().stream().anyMatch(skip -> !officialIds.contains(skip.officialId())))
+      throw new PlanRejected("SKIP_NOT_DISCOVERED");
     var sorted =
         found.stream()
             .sorted(
@@ -167,39 +174,51 @@ public final class RunPlan {
             : NoInputReason.NO_RETAINED_ORIGINALS);
   }
 
-  public static List<Pin> pins(List<Original> originals, List<Prepared> prepared)
+  public static Progress afterPreparation(
+      PlannedMeeting meeting, List<Original> originals, List<Prepared> prepared)
       throws PlanRejected {
-    if (originals.isEmpty() || originals.size() != prepared.size()) {
-      throw new PlanRejected("PIN_JOIN_MISMATCH");
-    }
+    if (originals.isEmpty()) throw new PlanRejected("PIN_JOIN_MISMATCH");
     var results = new HashMap<UUID, Prepared>();
-    for (var p : prepared) {
-      if (results.putIfAbsent(p.acquisitionItemId(), p) != null) {
+    for (var p : prepared)
+      if (results.putIfAbsent(p.acquisitionItemId(), p) != null)
         throw new PlanRejected("PIN_JOIN_MISMATCH");
-      }
-    }
     var seen = new HashSet<UUID>();
     var pins = new ArrayList<Pin>();
+    var retained = new ArrayList<RetainedOriginal>();
     for (var original : originals) {
-      var p = results.get(original.acquisitionItemId());
-      if (!seen.add(original.acquisitionItemId())
-          || p == null
-          || !original.documentId().equals(p.documentId())
-          || !original.versionId().equals(p.versionId())) {
-        throw new PlanRejected("PIN_JOIN_MISMATCH");
+      if (!seen.add(original.acquisitionItemId())) throw new PlanRejected("PIN_JOIN_MISMATCH");
+      var p = results.remove(original.acquisitionItemId());
+      if (p == null) {
+        retained.add(
+            new RetainedOriginal(
+                original.acquisitionItemId(),
+                original.documentId(),
+                original.versionId(),
+                original.artifactId(),
+                original.sha256(),
+                original.byteLength()));
+      } else {
+        if (!original.documentId().equals(p.documentId())
+            || !original.versionId().equals(p.versionId()))
+          throw new PlanRejected("PIN_JOIN_MISMATCH");
+        pins.add(
+            new Pin(
+                original.acquisitionItemId(),
+                original.documentId(),
+                original.versionId(),
+                original.artifactId(),
+                original.sha256(),
+                original.byteLength(),
+                p.preparationId(),
+                p.profileFingerprint()));
       }
-      pins.add(
-          new Pin(
-              original.acquisitionItemId(),
-              original.documentId(),
-              original.versionId(),
-              original.artifactId(),
-              original.sha256(),
-              original.byteLength(),
-              p.preparationId(),
-              p.profileFingerprint()));
     }
-    return List.copyOf(pins);
+    if (!results.isEmpty()) throw new PlanRejected("PIN_JOIN_MISMATCH");
+    if (pins.isEmpty()) {
+      if (!meeting.cancellationEvidence()) throw new PlanRejected("NO_SELECTED_INPUTS");
+      return new Progress.NoInputs(NoInputReason.CANCELLED, retained);
+    }
+    return new Progress.Prepared(pins, retained);
   }
 
   public static Manifest manifest(RunFacts facts) {
@@ -222,8 +241,9 @@ public final class RunPlan {
                     m.title(),
                     Disposition.ANALYZED,
                     a.revisionId(),
-                    sources(a.pins()),
-                    null);
+                    sources(a.pins(), a.retained()),
+                    null,
+                    facts.command().documentSelection());
             case Progress.NoInputs n ->
                 new PublishedMeeting(
                     m.meetingId(),
@@ -234,8 +254,9 @@ public final class RunPlan {
                         ? Disposition.CANCELLED
                         : Disposition.NO_RETAINED_ORIGINALS,
                     null,
-                    List.of(),
-                    null);
+                    sources(List.of(), n.retained()),
+                    null,
+                    facts.command().documentSelection());
             case Progress.Skipped s ->
                 new PublishedMeeting(
                     m.meetingId(),
@@ -244,8 +265,9 @@ public final class RunPlan {
                     m.title(),
                     Disposition.SKIPPED,
                     null,
-                    sources(s.pins()),
-                    s.reason());
+                    sources(s.pins(), s.retained()),
+                    s.reason(),
+                    facts.command().documentSelection());
             default -> throw new IllegalStateException("Meeting is incomplete");
           };
       add(combined, entry);
@@ -270,8 +292,7 @@ public final class RunPlan {
     if (code == null) {
       return RetryHint.UNKNOWN;
     }
-    if (List.of("CAPACITY_REJECTED", "RUNTIME_FAILED", "INPUT_READ_FAILED", "SAVE_FAILED")
-            .contains(code)
+    if (List.of("RUNTIME_FAILED", "INPUT_READ_FAILED", "SAVE_FAILED").contains(code)
         || code.startsWith("OWNER_")) {
       return RetryHint.LIKELY_TRANSIENT;
     }
@@ -279,6 +300,10 @@ public final class RunPlan {
       return RetryHint.MAY_REPEAT;
     }
     if (List.of(
+                "CAPACITY_REJECTED",
+                "SKIP_NOT_DISCOVERED",
+                "NO_SELECTED_INPUTS",
+                "INPUT_MISMATCH",
                 "CONFLICTING_LINK_BASIS",
                 "EVIDENCE_SOURCE_MISMATCH",
                 "PIN_JOIN_MISMATCH",
@@ -298,10 +323,18 @@ public final class RunPlan {
         .toList();
   }
 
-  private static List<SourceVersion> sources(List<Pin> pins) {
-    return pins.stream()
-        .map(p -> new SourceVersion(p.documentId(), p.versionId()))
-        .distinct()
+  private static List<SourceVersion> sources(List<Pin> pins, List<RetainedOriginal> retained) {
+    var sources = new LinkedHashMap<UUID, SourceVersion>();
+    for (var p : pins)
+      sources.putIfAbsent(
+          p.versionId(),
+          new SourceVersion(
+              p.documentId(), p.versionId(), SourceRole.ANALYSIS_INPUT, p.preparationId()));
+    for (var p : retained)
+      sources.putIfAbsent(
+          p.versionId(),
+          new SourceVersion(p.documentId(), p.versionId(), SourceRole.RETAINED_ONLY, null));
+    return sources.values().stream()
         .sorted(
             Comparator.comparing(SourceVersion::documentId).thenComparing(SourceVersion::versionId))
         .toList();

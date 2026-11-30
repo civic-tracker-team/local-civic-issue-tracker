@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import org.civictracker.coordinator.run.StepKind;
 import tools.jackson.databind.JsonNode;
@@ -77,11 +78,16 @@ final class CoordinatorOwners implements AutoCloseable {
     volatile boolean unreachable;
     volatile boolean lostPost;
     volatile boolean badPinJoin;
+    volatile boolean selectSubset;
+    volatile boolean noPrepared;
     volatile boolean undated;
     volatile int meetingCount = 3;
     volatile java.util.Set<UUID> withoutOriginals = java.util.Set.of(id(102));
     volatile Consumer<Request> beforeReply = r -> {};
     volatile IntFunction<List<Map<String, Object>>> discovery = this::meetings;
+    volatile Function<Operation, List<Map<String, Object>>> originalResults = this::originals;
+    volatile Function<Operation, List<Map<String, Object>>> preparationResults = this::preparations;
+    volatile Consumer<Operation> fakeModel = operation -> {};
 
     Owner(boolean analysis) {
       isAnalysis = analysis;
@@ -112,11 +118,16 @@ final class CoordinatorOwners implements AutoCloseable {
       lostPost = false;
       revisionProblem = null;
       badPinJoin = false;
+      selectSubset = false;
+      noPrepared = false;
       undated = false;
       meetingCount = 3;
       withoutOriginals = java.util.Set.of(id(102));
       beforeReply = r -> {};
       discovery = this::meetings;
+      originalResults = this::originals;
+      preparationResults = this::preparations;
+      fakeModel = operation -> {};
     }
 
     @Override
@@ -191,6 +202,7 @@ final class CoordinatorOwners implements AutoCloseable {
             reply(exchange, 409, Map.of("code", "OPERATION_INPUT_CONFLICT"));
             return;
           }
+          if (existing == null && isAnalysis) fakeModel.accept(operation);
           if (lostPost) {
             lostPost = false;
             reply(exchange, 503, Map.of("code", "LOST_REPLY"));
@@ -217,7 +229,12 @@ final class CoordinatorOwners implements AutoCloseable {
                           "versionId",
                           revisionProblem != null && revisionProblem.equals("source")
                               ? UUID.randomUUID().toString()
-                              : pin.get("versionId").stringValue())));
+                              : revisionProblem != null && revisionProblem.equals("retained")
+                                  ? id(UUID.fromString(pin.get("versionId").stringValue())
+                                              .getLeastSignificantBits()
+                                          + 1)
+                                      .toString()
+                                  : pin.get("versionId").stringValue())));
           reply(
               exchange,
               200,
@@ -258,8 +275,8 @@ final class CoordinatorOwners implements AutoCloseable {
         List<?> items =
             switch (parts[5]) {
               case "meetings" -> discovery.apply(discoveryReads.getAndIncrement());
-              case "originals" -> originals(operation);
-              case "preparations" -> preparations(operation);
+              case "originals" -> originalResults.apply(operation);
+              case "preparations" -> preparationResults.apply(operation);
               default -> throw new IllegalArgumentException("Unexpected fixture route");
             };
         reply(exchange, 200, Map.of("items", items, "page", 0, "size", 100, "hasNext", false));
@@ -328,6 +345,10 @@ final class CoordinatorOwners implements AutoCloseable {
       var originals = new ArrayList<>(originals(acquisition));
       Collections.reverse(originals);
       return originals.stream()
+          .filter(original ->
+              !noPrepared
+                  && (!selectSubset
+                      || ((UUID) original.get("id")).getLeastSignificantBits() % 10 == 1))
           .map(original -> {
             @SuppressWarnings("unchecked")
             var retained = (Map<String, Object>) original.get("retained");

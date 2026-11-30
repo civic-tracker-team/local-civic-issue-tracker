@@ -26,6 +26,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.civictracker.records.application.OperationProblem;
 import org.civictracker.records.domain.Hashes;
+import org.civictracker.records.domain.PreparationData.AmbiguousPages;
 import org.civictracker.records.domain.PreparationData.PdfLocator;
 import org.civictracker.records.domain.PreparationData.Placement;
 import org.civictracker.records.domain.PreparationData.Point;
@@ -113,8 +114,20 @@ public final class PdfContentExtractor implements AutoCloseable {
     }
     var graphics = new Graphics(page, frame, profile);
     graphics.processPage(page);
-    if (route == Route.AUTO && body && graphics.vectorContent) {
-      throw new OperationProblem(422, "PREPARATION_ROUTING_REQUIRED");
+    boolean ambiguous =
+        route == Route.AUTO
+            && body
+            && (graphics.vectorContent
+                || graphics.images.stream()
+                    .anyMatch(
+                        image -> strippingOverlaps(image.bounds(), stripper.positions, frame)));
+    if (ambiguous) {
+      if (profile.ambiguousPages() != AmbiguousPages.FULL_PAGE_OCR)
+        throw new OperationProblem(422, "PREPARATION_ROUTING_REQUIRED");
+      route = Route.OCR;
+      var explanation = new ArrayList<>(notes);
+      explanation.add("AMBIGUOUS_PAGE_FULL_OCR");
+      notes = List.copyOf(explanation);
     }
     if (route == Route.AUTO && body && graphics.images.isEmpty()) {
       return new Work(new Unit(ordinal, "NATIVE", nativeText, segments, notes), List.of());
@@ -123,9 +136,6 @@ public final class PdfContentExtractor implements AutoCloseable {
     if (route == Route.AUTO && body) {
       BufferedImage rendered = render(ordinal, frame);
       for (Picture image : graphics.images) {
-        if (strippingOverlaps(image.bounds(), stripper.positions, frame)) {
-          throw new OperationProblem(422, "PREPARATION_ROUTING_REQUIRED");
-        }
         if (graphics.images.size() == 1 && image.direct()) {
           checkPixels(image.image().getWidth(), image.image().getHeight());
           inputs.add(encode(image.image().getImage(), ordinal, frame, image.transform()));
@@ -133,7 +143,7 @@ public final class PdfContentExtractor implements AutoCloseable {
           inputs.add(crop(rendered, image.bounds(), ordinal, frame));
         }
       }
-    } else if (route == Route.OCR && !selection.regions().isEmpty()) {
+    } else if (route == Route.OCR && !ambiguous && !selection.regions().isEmpty()) {
       BufferedImage rendered = render(ordinal, frame);
       for (Region region : selection.regions()) {
         inputs.add(

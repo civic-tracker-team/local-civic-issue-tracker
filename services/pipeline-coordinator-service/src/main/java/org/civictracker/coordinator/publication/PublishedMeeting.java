@@ -12,7 +12,20 @@ public record PublishedMeeting(
     Disposition disposition,
     UUID revisionId,
     List<SourceVersion> sources,
-    String skipReason) {
+    String skipReason,
+    org.civictracker.coordinator.run.DocumentSelection documentSelection) {
+  public PublishedMeeting(
+      UUID meetingId,
+      String officialId,
+      LocalDate date,
+      String title,
+      Disposition disposition,
+      UUID revisionId,
+      List<SourceVersion> sources,
+      String skipReason) {
+    this(meetingId, officialId, date, title, disposition, revisionId, sources, skipReason, null);
+  }
+
   public PublishedMeeting {
     sources = List.copyOf(sources);
   }

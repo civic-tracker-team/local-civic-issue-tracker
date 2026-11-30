@@ -24,6 +24,11 @@ class OperationFixture implements AutoCloseable {
       item = UUID.randomUUID();
   final AtomicInteger badCredentials = new AtomicInteger();
   volatile boolean unavailable;
+  volatile boolean extraOriginal;
+  volatile boolean missingPreparation;
+  volatile boolean restrictContentSize;
+  final AtomicInteger listPageSize = new AtomicInteger();
+  final AtomicInteger contentPageSize = new AtomicInteger();
 
   OperationFixture() {
     try {
@@ -44,11 +49,28 @@ class OperationFixture implements AutoCloseable {
               return;
             }
             String path = exchange.getRequestURI().getPath();
+            int size = 100;
+            String query = exchange.getRequestURI().getQuery();
+            if (query != null) {
+              for (String part : query.split("&"))
+                if (part.startsWith("size=")) size = Integer.parseInt(part.substring(5));
+            }
+            if (path.endsWith("/content")) {
+              contentPageSize.set(size);
+              if (restrictContentSize && size > 20) {
+                byte[] problem = "{\"code\":\"INVALID_PAGE\"}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(400, problem.length);
+                exchange.getResponseBody().write(problem);
+                exchange.close();
+                return;
+              }
+            } else if (query != null) listPageSize.set(size);
             var source = input.sources().getFirst();
             Object body;
             if (path.endsWith("/meetings"))
               body =
                   page(
+                      size,
                       List.of(
                           Map.of(
                               "id",
@@ -64,6 +86,7 @@ class OperationFixture implements AutoCloseable {
             else if (path.endsWith("/originals"))
               body =
                   page(
+                      size,
                       List.of(
                           Map.of(
                               "id",
@@ -83,6 +106,7 @@ class OperationFixture implements AutoCloseable {
             else if (path.endsWith("/preparations"))
               body =
                   page(
+                      size,
                       List.of(
                           Map.of(
                               "acquisitionItemId",
@@ -113,7 +137,7 @@ class OperationFixture implements AutoCloseable {
                       "page",
                       0,
                       "size",
-                      100,
+                      size,
                       "hasNext",
                       false);
             else if (path.contains("/document-versions/"))
@@ -144,7 +168,17 @@ class OperationFixture implements AutoCloseable {
                       "state",
                       "SUCCEEDED");
             }
-            byte[] bytes = EvaluationJson.MAPPER.writeValueAsBytes(body);
+            var response = EvaluationJson.MAPPER.valueToTree(body);
+            if (path.endsWith("/originals") && extraOriginal) {
+              var items = (tools.jackson.databind.node.ArrayNode) response.path("items");
+              var extra = items.get(0).deepCopy();
+              ((tools.jackson.databind.node.ObjectNode) extra)
+                  .put("id", UUID.randomUUID().toString());
+              items.add(extra);
+            }
+            if (path.endsWith("/preparations") && missingPreparation)
+              ((tools.jackson.databind.node.ArrayNode) response.path("items")).removeAll();
+            byte[] bytes = EvaluationJson.MAPPER.writeValueAsBytes(response);
             exchange.sendResponseHeaders(200, bytes.length);
             exchange.getResponseBody().write(bytes);
             exchange.close();
@@ -192,8 +226,8 @@ class OperationFixture implements AutoCloseable {
     }
   }
 
-  private Object page(Object items) {
-    return Map.of("items", items, "page", 0, "size", 100, "hasNext", false);
+  private Object page(int size, Object items) {
+    return Map.of("items", items, "page", 0, "size", size, "hasNext", false);
   }
 
   public void close() {

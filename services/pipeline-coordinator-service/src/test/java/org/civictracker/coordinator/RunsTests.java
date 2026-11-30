@@ -18,6 +18,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.civictracker.coordinator.config.CoordinatorRuntime;
 import org.civictracker.coordinator.config.CoordinatorSettings;
+import org.civictracker.coordinator.run.DeclaredSkip;
+import org.civictracker.coordinator.run.DocumentSelection;
 import org.civictracker.coordinator.run.MeetingView;
 import org.civictracker.coordinator.run.Phase;
 import org.civictracker.coordinator.run.RunDriver;
@@ -142,7 +144,293 @@ class RunsTests {
         "synthetic",
         LocalDate.of(2026, 1, 1),
         LocalDate.of(2026, 1, 31),
-        List.of("council"));
+        List.of("council"),
+        org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+        List.of());
+  }
+
+  StartRun setup(StartRun base, DocumentSelection selection, List<DeclaredSkip> skips) {
+    return new StartRun(
+        base.runId(),
+        base.sourceId(),
+        base.from(),
+        base.to(),
+        base.committeeIds(),
+        selection,
+        skips);
+  }
+
+  @Test
+  void legacyCommandBytesAndStoredHashStillReplay() throws Exception {
+    String old =
+        "{\"runId\":\"00000000-0000-4000-8000-000000000001\",\"sourceId\":\"synthetic\",\"from\":\"2026-01-01\",\"to\":\"2026-01-31\",\"committeeIds\":[\"council\"]}";
+    var legacy = json.readValue(old, StartRun.class);
+    assertEquals(old, json.writeValueAsString(legacy));
+    var row = CoordinatorFoundationTests.run();
+    row.id = legacy.runId();
+    row.commandSha256 =
+        java.util.HexFormat.of()
+            .formatHex(
+                java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(old.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    new org.springframework.transaction.support.TransactionTemplate(manager)
+        .executeWithoutResult(tx -> entities.persist(row));
+    assertEquals(legacy, runs.start(legacy, "maintainer").command());
+    assertEquals(
+        "DOCUMENT_SELECTION_REQUIRED",
+        assertThrows(
+                RunProblem.class, () -> runs.start(setup(command(), null, List.of()), "maintainer"))
+            .code());
+  }
+
+  @Test
+  void skipValidationNormalizationAndCommandConflicts() {
+    var base = command();
+    var invalid =
+        List.of(
+            List.of(new DeclaredSkip(" ", "reason")),
+            List.of(new DeclaredSkip(null, "reason")),
+            List.of(new DeclaredSkip("M1", " ")),
+            List.of(new DeclaredSkip("M1", null)),
+            List.of(new DeclaredSkip("M1", "x".repeat(501))),
+            List.of(new DeclaredSkip("M1", "a"), new DeclaredSkip(" M1 ", "b")),
+            java.util.stream.IntStream.rangeClosed(0, settings.maxMeetings())
+                .mapToObj(i -> new DeclaredSkip("M" + i, "reason"))
+                .toList());
+    for (var skips : invalid) {
+      var error =
+          assertThrows(
+              RunProblem.class,
+              () -> runs.start(setup(base, DocumentSelection.AGENDA_MINUTES, skips), "maintainer"));
+      assertEquals(400, error.status());
+      assertEquals("INVALID_SKIP_LIST", error.code());
+    }
+    var accepted =
+        runs.start(
+            setup(
+                base,
+                DocumentSelection.AGENDA_MINUTES,
+                List.of(new DeclaredSkip(" M3 ", "third"), new DeclaredSkip("M1", "first"))),
+            "maintainer");
+    assertEquals(
+        List.of("M1", "M3"),
+        accepted.command().skips().stream().map(DeclaredSkip::officialId).toList());
+    assertEquals(accepted, runs.start(accepted.command(), "maintainer"));
+    for (var changed :
+        List.of(
+            setup(
+                base,
+                DocumentSelection.AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS,
+                accepted.command().skips()),
+            setup(
+                base,
+                DocumentSelection.AGENDA_MINUTES,
+                List.of(new DeclaredSkip("M1", "changed")))))
+      assertEquals(
+          "RUN_ID_CONFLICT",
+          assertThrows(RunProblem.class, () -> runs.start(changed, "maintainer")).code());
+  }
+
+  @Test
+  void declaredSkipsAreWrittenOnceAndNeverAcquiredOrUsedAsPriors() {
+    var command =
+        setup(
+            command(),
+            DocumentSelection.AGENDA_MINUTES,
+            List.of(new DeclaredSkip("M1", "Duplicate language edition")));
+    runs.start(command, "maintainer");
+    var ready = drive(command.runId(), RunState.READY);
+    assertEquals("SKIPPED", ready.meetings().getFirst().progress());
+    assertTrue(
+        OWNERS.records.operations.values().stream()
+            .noneMatch(o ->
+                o.kind == StepKind.ACQUIRE
+                    && o.command.path("meetingId").asText().equals(id(101).toString())));
+    assertTrue(
+        OWNERS.analysis.operations.values().stream()
+            .allMatch(o -> o.command.path("priorRevisionIds").isEmpty()));
+    assertTrue(
+        OWNERS.records.operations.values().stream()
+            .filter(o -> o.kind == StepKind.PREPARE)
+            .allMatch(o -> o.command.path("documentSelection").asText().equals("AGENDA_MINUTES")));
+    for (int n = 0; n < 3; n++) runs.tick();
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "select count(*) from coordinator.run_event where run_id=? and kind='SKIPPED' and"
+                + " meeting_ordinal=0",
+            Integer.class,
+            command.runId()));
+    assertTrue(
+        jdbc.queryForObject(
+            "select skipped_at=accepted_at and skipped_by=accepted_by from coordinator.run_meeting"
+                + " m join coordinator.run r on r.id=m.run_id where r.id=? and ordinal=0",
+            Boolean.class,
+            command.runId()));
+    runs.publish(command.runId());
+    var manifest = publications.current().orElseThrow();
+    assertEquals("Duplicate language edition", manifest.meetings().getFirst().skipReason());
+  }
+
+  @Test
+  void anUndiscoveredDeclaredSkipHaltsDeterministically() {
+    var command =
+        setup(
+            command(),
+            DocumentSelection.AGENDA_MINUTES,
+            List.of(new DeclaredSkip("missing", "reason")));
+    runs.start(command, "maintainer");
+    var halted = drive(command.runId(), RunState.HALTED);
+    assertEquals("SKIP_NOT_DISCOVERED", halted.halt().code());
+    assertEquals(org.civictracker.coordinator.run.RetryHint.DETERMINISTIC, halted.halt().hint());
+  }
+
+  @Test
+  void councilFallbackReusesSealedPreparationsAndPublishesBothRolesWithDeclaredTwinSkipped() {
+    var fixture = new T14CouncilFixture(OWNERS);
+    var skips = List.of(new DeclaredSkip("M2", "Duplicate language edition"));
+    var broad = setup(command(), DocumentSelection.AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS, skips);
+    runs.start(broad, "maintainer");
+    drive(broad.runId(), RunState.READY);
+    assertEquals(8, fixture.fakeOcrCalls.get());
+    assertEquals(2, fixture.fakeModelCalls.size());
+    for (long n : List.of(101L, 103L))
+      assertEquals(
+          List.of(1, 2, 6, 8).stream()
+              .map(i -> T14CouncilFixture.versionId(id(n), i).toString())
+              .toList(),
+          modelPins(modelCall(fixture, broad.runId(), id(n))).stream()
+              .map(pin -> pin.path("versionId").asText())
+              .toList());
+    var abandoned = runs.abandon(broad.runId(), "Use Agenda and Minutes only", "maintainer");
+    assertEquals(RunState.ABANDONED, abandoned.state());
+    assertTrue(publications.byId(RunPlan.publicationId(broad.runId())).isEmpty());
+
+    int before = fixture.fakeOcrCalls.get();
+    var narrow = setup(command(), DocumentSelection.AGENDA_MINUTES, skips);
+    runs.start(narrow, "maintainer");
+    drive(narrow.runId(), RunState.READY);
+    assertEquals(before, fixture.fakeOcrCalls.get());
+    assertEquals(4, fixture.fakeModelCalls.size());
+    for (long n : List.of(101L, 103L)) {
+      var oldPins = modelPins(modelCall(fixture, broad.runId(), id(n)));
+      var pins = modelPins(modelCall(fixture, narrow.runId(), id(n)));
+      assertEquals(
+          List.of(1, 2).stream()
+              .map(i -> T14CouncilFixture.versionId(id(n), i).toString())
+              .toList(),
+          pins.stream().map(pin -> pin.path("versionId").asText()).toList());
+      for (int i = 0; i < pins.size(); i++) {
+        assertEquals(oldPins.get(i).path("preparationId"), pins.get(i).path("preparationId"));
+        assertNotEquals(
+            oldPins.get(i).path("acquisitionItemId"), pins.get(i).path("acquisitionItemId"));
+      }
+    }
+    assertTrue(
+        OWNERS.records.operations.values().stream()
+            .filter(op -> op.kind == StepKind.ACQUIRE)
+            .noneMatch(op -> op.command.path("meetingId").asText().equals(id(102).toString())));
+    assertTrue(modelCall(fixture, narrow.runId(), id(101)).path("priorRevisionIds").isEmpty());
+    var firstOperation =
+        OWNERS.analysis.operations.get(
+            RunPlan.operationId(narrow.runId(), StepKind.ANALYZE, id(101), 1));
+    assertEquals(
+        List.of(CoordinatorOwners.Owner.revision(firstOperation).toString()),
+        json.convertValue(
+            modelCall(fixture, narrow.runId(), id(103)).path("priorRevisionIds"),
+            new tools.jackson.core.type.TypeReference<List<String>>() {}));
+    assertEquals(RunState.PUBLISHED, runs.publish(narrow.runId()).state());
+    var manifest = publications.current().orElseThrow();
+    assertEquals(3, manifest.meetings().size());
+    for (var meeting : manifest.meetings()) {
+      if (meeting.officialId().equals("M2")) {
+        assertEquals(
+            org.civictracker.coordinator.publication.Disposition.SKIPPED, meeting.disposition());
+        assertEquals("Duplicate language edition", meeting.skipReason());
+        assertNull(meeting.revisionId());
+        assertTrue(meeting.sources().isEmpty());
+      } else {
+        assertEquals(9, meeting.sources().size());
+        var pins = modelPins(modelCall(fixture, narrow.runId(), meeting.meetingId()));
+        var prepared =
+            pins.stream()
+                .collect(
+                    java.util.stream.Collectors.toMap(
+                        pin -> UUID.fromString(pin.path("versionId").asText()),
+                        pin -> UUID.fromString(pin.path("preparationId").asText())));
+        for (var source : meeting.sources()) {
+          assertEquals(
+              prepared.containsKey(source.versionId())
+                  ? org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT
+                  : org.civictracker.coordinator.publication.SourceRole.RETAINED_ONLY,
+              source.role());
+          assertEquals(prepared.get(source.versionId()), source.preparationId());
+        }
+      }
+    }
+  }
+
+  @Test
+  void missingAgendaAndMinutesCanBeSkippedAfterDeterministicHaltWithoutFactConflict() {
+    var fixture = new T14CouncilFixture(OWNERS);
+    fixture.withoutTemplates = id(101);
+    var command = command();
+    runs.start(command, "maintainer");
+    var halted = drive(command.runId(), RunState.HALTED);
+    assertEquals("NO_SELECTED_INPUTS", halted.halt().code());
+    assertEquals(org.civictracker.coordinator.run.RetryHint.DETERMINISTIC, halted.halt().hint());
+    assertTrue(fixture.fakeModelCalls.isEmpty());
+    String reason = "Agenda and Minutes are not available";
+    assertEquals(
+        RunState.ACTIVE,
+        runs.skip(command.runId(), halted.halt().haltId(), reason, "maintainer").state());
+    drive(command.runId(), RunState.READY);
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "select count(*) from coordinator.run_event where run_id=? and kind='HALTED' and"
+                + " detail='FACT_CONFLICT'",
+            Integer.class,
+            command.runId()));
+    var firstLater = modelCall(fixture, command.runId(), id(102));
+    assertTrue(firstLater.path("priorRevisionIds").isEmpty());
+    var secondOperation =
+        OWNERS.analysis.operations.get(
+            RunPlan.operationId(command.runId(), StepKind.ANALYZE, id(102), 1));
+    assertEquals(
+        List.of(CoordinatorOwners.Owner.revision(secondOperation).toString()),
+        json.convertValue(
+            modelCall(fixture, command.runId(), id(103)).path("priorRevisionIds"),
+            new tools.jackson.core.type.TypeReference<List<String>>() {}));
+    var acquisition =
+        OWNERS.records.operations.values().stream()
+            .filter(op ->
+                op.kind == StepKind.ACQUIRE
+                    && op.command.path("meetingId").asText().equals(id(101).toString()))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(1, OWNERS.records.originalResults.apply(acquisition).size());
+    runs.publish(command.runId());
+    var entry = publications.current().orElseThrow().meetings().getFirst();
+    assertEquals(org.civictracker.coordinator.publication.Disposition.SKIPPED, entry.disposition());
+    assertEquals(reason, entry.skipReason());
+    assertNull(entry.revisionId());
+    assertTrue(entry.sources().isEmpty());
+  }
+
+  private tools.jackson.databind.JsonNode modelCall(
+      T14CouncilFixture fixture, UUID run, UUID meeting) {
+    String operation = RunPlan.operationId(run, StepKind.ANALYZE, meeting, 1).toString();
+    return fixture.fakeModelCalls.stream()
+        .filter(call -> call.path("id").asText().equals(operation))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private List<tools.jackson.databind.JsonNode> modelPins(tools.jackson.databind.JsonNode call) {
+    var pins = new java.util.ArrayList<tools.jackson.databind.JsonNode>();
+    call.path("selection").path("inputs").forEach(pins::add);
+    return List.copyOf(pins);
   }
 
   RunView drive(UUID id, RunState target) {
@@ -398,7 +686,9 @@ class RunsTests {
                             "different",
                             command.from(),
                             command.to(),
-                            command.committeeIds()),
+                            command.committeeIds(),
+                            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+                            List.of()),
                         "maintainer"))
             .code());
     var busy = assertThrows(RunProblem.class, () -> runs.start(command(), "maintainer"));
@@ -545,6 +835,56 @@ class RunsTests {
   }
 
   @Test
+  void latePreparationFactForAMeetingSkippedMeanwhileIsDroppedWithoutFactConflict()
+      throws Exception {
+    var command = command();
+    runs.start(command, "maintainer");
+    for (int n = 0; n < 10 && !"ACQUIRED".equals(firstProgress(command.runId())); n++) {
+      runs.tick();
+    }
+    assertEquals("ACQUIRED", firstProgress(command.runId()));
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    OWNERS.records.beforeReply =
+        request -> {
+          if (request.method().equals("GET") && request.uri().getPath().endsWith("/preparations")) {
+            entered.countDown();
+            await(release);
+          }
+        };
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var pending = pool.submit(runs::tick);
+      try {
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        // The committed outcome of a halt and maintainer skip that land while the result is read.
+        jdbc.update(
+            "update coordinator.run_meeting set progress='SKIPPED',skip_reason='Skipped meanwhile',"
+                + "skipped_by='maintainer',skipped_at=now() where run_id=? and ordinal=0",
+            command.runId());
+        jdbc.update(
+            "update coordinator.run set version=version+1 where id=?", command.runId());
+      } finally {
+        release.countDown();
+      }
+      pending.get(10, TimeUnit.SECONDS);
+    }
+    var view = runs.view(command.runId());
+    assertEquals(RunState.ACTIVE, view.state(), String.valueOf(view.halt()));
+    assertEquals("SKIPPED", view.meetings().getFirst().progress());
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "select count(*) from coordinator.run_input where run_id=? and ordinal=0",
+            Integer.class,
+            command.runId()));
+  }
+
+  private String firstProgress(UUID runId) {
+    var meetings = runs.view(runId).meetings();
+    return meetings.isEmpty() ? null : meetings.getFirst().progress();
+  }
+
+  @Test
   void conflictingConcurrentDiscoveryFactsHaltRatherThanOverwriteTheFirstFact() throws Exception {
     var command = command();
     runs.start(command, "maintainer");
@@ -678,7 +1018,9 @@ class RunsTests {
             "synthetic",
             LocalDate.of(2025, 12, 1),
             LocalDate.of(2025, 12, 31),
-            List.of("council"));
+            List.of("council"),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of());
     runs.start(previous, "maintainer");
     UUID publication = RunPlan.publicationId(previous.runId()), revision = UUID.randomUUID();
     // Seed a previously published collection. Unit 4 itself never publishes.
@@ -717,7 +1059,9 @@ class RunsTests {
               "synthetic",
               previous.to(),
               LocalDate.of(2026, 1, 3),
-              List.of("council"));
+              List.of("council"),
+              org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+              List.of());
       assertEquals(
           "RANGE_ALREADY_PUBLISHED",
           assertThrows(RunProblem.class, () -> runs.start(overlap, "maintainer")).code());
@@ -799,10 +1143,127 @@ class RunsTests {
             .toList();
     assertEquals(2, analyzed.size());
     for (var meeting : analyzed) {
-      assertEquals(
-          List.of(new org.civictracker.coordinator.publication.SourceVersion(document, version)),
-          meeting.sources());
+      assertEquals(1, meeting.sources().size());
+      assertEquals(document, meeting.sources().getFirst().documentId());
+      assertEquals(version, meeting.sources().getFirst().versionId());
+      assertNotNull(meeting.sources().getFirst().preparationId());
     }
+  }
+
+  @Test
+  void retainedRolesAndPreparationIdsSurviveReloadPublicationAndCarryForward() throws Exception {
+    OWNERS.records.selectSubset = true;
+    var command = command();
+    runs.start(command, "maintainer");
+    var restarted =
+        new Runs(
+            entities, manager, json, settings, context.getBean(CoordinatorRuntime.class), clock);
+    for (int i = 0; i < 60 && restarted.view(command.runId()).state() == RunState.ACTIVE; i++)
+      restarted.tick();
+    assertEquals(RunState.READY, restarted.view(command.runId()).state());
+    var rows =
+        jdbc.queryForList(
+            "select role,input_order from coordinator.run_input where run_id=? and ordinal=0 order"
+                + " by input_order",
+            command.runId());
+    assertEquals(
+        List.of("RETAINED_ONLY", "ANALYSIS_INPUT"), rows.stream().map(r -> r.get("role")).toList());
+    assertEquals(List.of(0, 1), rows.stream().map(r -> r.get("input_order")).toList());
+    assertTrue(
+        OWNERS.analysis.operations.values().stream()
+            .allMatch(o -> o.command.path("selection").path("inputs").size() == 1));
+    assertEquals(RunState.PUBLISHED, restarted.publish(command.runId()).state());
+    var manifest = publications.current().orElseThrow();
+    for (var meeting : manifest.meetings())
+      for (var source : meeting.sources()) {
+        assertEquals(
+            org.civictracker.coordinator.publication.SourceRole.ANALYSIS_INPUT == source.role(),
+            source.preparationId() != null);
+        if (source.preparationId() != null)
+          assertEquals(
+              source.preparationId(),
+              jdbc.queryForObject(
+                  "select preparation_id from coordinator.run_input where run_id=? and"
+                      + " version_id=?",
+                  UUID.class,
+                  command.runId(),
+                  source.versionId()));
+        assertTrue(json.valueToTree(source).has("preparationId"));
+      }
+    assertEquals(
+        DocumentSelection.AGENDA_MINUTES, manifest.meetings().getFirst().documentSelection());
+    OWNERS.reset();
+    oneCancelledFebruaryMeeting();
+    var next =
+        new StartRun(
+            UUID.randomUUID(),
+            "synthetic",
+            LocalDate.of(2026, 2, 1),
+            LocalDate.of(2026, 2, 28),
+            List.of("council"),
+            DocumentSelection.AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS,
+            List.of());
+    runs.start(next, "maintainer");
+    drive(next.runId(), RunState.READY);
+    runs.publish(next.runId());
+    var carried = publications.current().orElseThrow();
+    assertEquals(manifest.meetings(), carried.meetings().subList(0, 3));
+    assertEquals(
+        DocumentSelection.AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS,
+        carried.meetings().getLast().documentSelection());
+  }
+
+  @Test
+  void retainedOnlyEvidenceCannotPassThePublishCheck() {
+    OWNERS.records.selectSubset = true;
+    OWNERS.analysis.revisionProblem = "retained";
+    var command = command();
+    runs.start(command, "maintainer");
+    drive(command.runId(), RunState.READY);
+    assertEquals(RunState.HALTED, runs.publish(command.runId()).state());
+    assertEquals("PUBLISH_CHECK_FAILED", runs.view(command.runId()).halt().code());
+    assertTrue(publications.current().isEmpty());
+  }
+
+  @Test
+  void emptyPreparationCancelsOnlyWithCancellationEvidence() {
+    OWNERS.records.noPrepared = true;
+    OWNERS.records.withoutOriginals = java.util.Set.of();
+    OWNERS.records.discovery =
+        ignored ->
+            List.of(
+                Map.of(
+                    "id",
+                    id(102),
+                    "source",
+                    Map.of(
+                        "officialId",
+                        "M2",
+                        "title",
+                        "Cancelled",
+                        "localDate",
+                        "2026-01-02",
+                        "cancellationEvidence",
+                        "Notice")));
+    var cancelled = command();
+    runs.start(cancelled, "maintainer");
+    drive(cancelled.runId(), RunState.READY);
+    runs.publish(cancelled.runId());
+    var meeting = publications.current().orElseThrow().meetings().getFirst();
+    assertEquals(
+        org.civictracker.coordinator.publication.Disposition.CANCELLED, meeting.disposition());
+    assertEquals(2, meeting.sources().size());
+    assertTrue(
+        meeting.sources().stream()
+            .allMatch(source ->
+                source.role() == org.civictracker.coordinator.publication.SourceRole.RETAINED_ONLY
+                    && source.preparationId() == null));
+    jdbc.update("update coordinator.current_publication set publication_id=null where id=1");
+    OWNERS.reset();
+    OWNERS.records.noPrepared = true;
+    var incomplete = command();
+    runs.start(incomplete, "maintainer");
+    assertEquals("NO_SELECTED_INPUTS", drive(incomplete.runId(), RunState.HALTED).halt().code());
   }
 
   @Test
@@ -826,7 +1287,9 @@ class RunsTests {
             "synthetic",
             LocalDate.of(2026, 2, 1),
             LocalDate.of(2026, 2, 28),
-            List.of("council"));
+            List.of("council"),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of());
     runs.start(second, "maintainer");
     drive(second.runId(), RunState.READY);
     runs.publish(second.runId());
@@ -967,7 +1430,9 @@ class RunsTests {
             "synthetic",
             LocalDate.of(2026, 2, 1),
             LocalDate.of(2026, 2, 28),
-            List.of("council"));
+            List.of("council"),
+            org.civictracker.coordinator.run.DocumentSelection.AGENDA_MINUTES,
+            List.of());
     runs.start(next, "maintainer");
     drive(next.runId(), RunState.READY);
     jdbc.update("update coordinator.current_publication set publication_id=null where id=1");

@@ -9,6 +9,7 @@ import org.civictracker.records.domain.AcquisitionData.Meeting;
 import org.civictracker.records.domain.AcquisitionData.Receipt;
 import org.civictracker.records.domain.AcquisitionData.State;
 import org.civictracker.records.domain.AcquisitionData.Target;
+import org.civictracker.records.domain.DocumentSelection;
 
 /** Commands carry owner references, never caller-selected network or file locations. */
 public final class OperationViews {
@@ -46,9 +47,27 @@ public final class OperationViews {
       UUID runId,
       String profileId,
       Boolean freshRevision,
-      UUID replacesOperationId) {
+      UUID replacesOperationId,
+      DocumentSelection documentSelection) {
     public PreparationCommand {
       freshRevision = Boolean.TRUE.equals(freshRevision);
+    }
+
+    public PreparationCommand(
+        UUID operationId,
+        UUID acquisitionOperationId,
+        UUID runId,
+        String profileId,
+        Boolean freshRevision,
+        UUID replacesOperationId) {
+      this(
+          operationId,
+          acquisitionOperationId,
+          runId,
+          profileId,
+          freshRevision,
+          replacesOperationId,
+          null);
     }
 
     public PreparationCommand(

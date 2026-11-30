@@ -9,6 +9,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.civictracker.coordinator.run.DocumentSelection;
 import org.civictracker.coordinator.run.ObservedState;
 import org.civictracker.coordinator.run.RunState;
 import org.civictracker.coordinator.run.StepKind;
@@ -23,6 +24,11 @@ public class RunEntity extends AssignedEntity {
   public LocalDate rangeFrom;
   public LocalDate rangeTo;
   public String committeeIds;
+
+  @Enumerated(EnumType.STRING)
+  public DocumentSelection documentSelection;
+
+  public String declaredSkips = "[]";
   public int maxMeetings;
   public String preparationProfileId;
   public UUID basePublicationId;

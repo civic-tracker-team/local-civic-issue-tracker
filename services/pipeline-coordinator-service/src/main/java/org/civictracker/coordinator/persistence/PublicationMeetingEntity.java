@@ -12,6 +12,7 @@ import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.civictracker.coordinator.publication.Disposition;
+import org.civictracker.coordinator.run.DocumentSelection;
 
 @Entity
 @Table(name = "publication_meeting", schema = "coordinator")
@@ -45,6 +46,9 @@ public class PublicationMeetingEntity
 
   @Enumerated(EnumType.STRING)
   public Disposition disposition;
+
+  @Enumerated(EnumType.STRING)
+  public DocumentSelection documentSelection;
 
   public UUID revisionId;
   public String skipReason;

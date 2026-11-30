@@ -163,6 +163,7 @@ class OwnerClientTests {
     assertEquals(acquired.toString(), prep.get("acquisitionOperationId").stringValue());
     assertEquals(replaced.toString(), prep.get("replacesOperationId").stringValue());
     assertFalse(prep.get("freshRevision").booleanValue());
+    assertFalse(prep.has("documentSelection"));
     var pin =
         new Pin(
             UUID.randomUUID(),

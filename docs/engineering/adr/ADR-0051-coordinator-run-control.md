@@ -4,7 +4,7 @@
 - **Date:** 2026-11-24
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-13 to FR-16, FR-20, FR-33 to FR-35; NFR-10 to NFR-12; OQ-04
-- **Related decisions:** ADR-0008, ADR-0015, ADR-0016, ADR-0017, ADR-0027, ADR-0028, ADR-0029, ADR-0031, ADR-0048, ADR-0049
+- **Related decisions:** ADR-0008, ADR-0015, ADR-0016, ADR-0017, ADR-0027, ADR-0028, ADR-0029, ADR-0031, ADR-0048, ADR-0049, ADR-0054
 
 ## Context
 
@@ -26,7 +26,7 @@ The coordinator's own actions are repeatable owner commands or local transaction
 
 **Admission.** A single slot row admits one run at a time. A run holds the slot while it's ACTIVE, HALTED or READY, and releases it when it's PUBLISHED or ABANDONED (ADR-0028).
 
-**Resolving a halted run.** Kazim answered OQ-04 on November 24, 2026. A maintainer may retry, abandon, or skip a halted meeting with a written reason. The skip records the maintainer, appears as SKIPPED in the manifest and supplies no analysis revision to later priors. Automatic skipping remains excluded.
+**Skipping meetings.** Kazim answered OQ-04 on November 24, 2026. A maintainer may retry, abandon, or skip a halted meeting with a written reason. A run may also declare skips when it starts, each with an official meeting ID and a reason. Declared meetings become SKIPPED when discovery is recorded, before any Records or analysis work, and the maintainer who started the run is recorded. A declared ID that discovery doesn't find halts the run. Declared meetings still count toward the run's meeting limit. Every skip appears as SKIPPED in the manifest and supplies no analysis revision to later priors. Automatic skipping remains excluded.
 
 **Empty discovery.** A discovery that finds no meetings halts instead of publishing coverage for the range, because a published range cannot be processed again until re-analysis exists.
 
@@ -34,9 +34,9 @@ The coordinator's own actions are repeatable owner commands or local transaction
 
 **Earlier context.** Prior revisions include analyzed meetings from the base publication and this run with strictly earlier dates. Same-day meetings do not share context.
 
-**Publication.** When every meeting is terminal, the run becomes READY. A configuration toggle, which defaults to off, decides who publishes it. With the toggle off, the run waits for a maintainer's publish command. With it on, the driver publishes the run by itself. Both use the same publish step and checks. One coordinator transaction inserts a manifest and compare-and-sets the current-publication pointer on the previous publication. The manifest carries the previous publication forward, plus this run's meetings, each with its disposition, exact analysis revision and source versions.
+**Publication.** When every meeting is terminal, the run becomes READY. A configuration toggle, which defaults to off, decides who publishes it. With the toggle off, the run waits for a maintainer's publish command. With it on, the driver publishes the run by itself. Both use the same publish step and checks. One coordinator transaction inserts a manifest and compare-and-sets the current-publication pointer on the previous publication. The manifest carries the previous publication forward, plus this run's meetings, each with its disposition, exact analysis revision and source versions. Each source version has a role: an analysis input, or retained only (kept by Records but not read by analysis, per ADR-0054). An analysis input also names the preparation the run pinned for it.
 
-**Release 1 membership exception.** Public readers read the current manifest from the coordinator and enforce membership themselves. Owners don't check publication IDs yet.
+**Release 1 membership exception.** Public readers read the current manifest from the coordinator and enforce membership themselves. Every listed source version is a member, whatever its role. Evidence must cite an analysis-input version. Owners don't check publication IDs yet.
 
 **Spring Batch is not used.**
 
@@ -61,12 +61,18 @@ The coordinator's own actions are repeatable owner commands or local transaction
   - A new range can't overlap published coverage until re-analysis exists (FR-25).
   - Manual skips leave gaps in findings and can interrupt issue continuity.
   - Issues first raised at two meetings on the same day get separate identities.
+  - A meeting rescheduled into a later range blocks that range's publication, and the run fails without a halt code.
 - **Follow-ups:**
   - owner-side membership checks
   - scheduled runs (FR-10, FR-17)
   - re-analysis after corrections (FR-25)
   - an analysis abandon route
+  - a planning-time halt for a meeting that is already published
 
 ## AI assistance and provenance
 
 Claude ran a design arena: three independent candidate designs and a cross-judge, with the synthesis recorded in the T11 planning notes. It drafted this record. Kazim accepted the decisions on November 24, 2026, including manual skip and the default-off automatic-publish toggle. Codex implemented the accepted plan and updated this record. Its status remains Proposed; automated verification is recorded separately. During review of PR #8, Michael Avila asked for the empty-discovery halt and for refusing a discovery retry once meetings are saved. Claude implemented both.
+
+On November 24, 2026, Kazim accepted declared skips at run start for the T14 run. Claude drafted the declared-skip and source-role revisions from the T14 design arena.
+
+Michael Avila identified the rescheduled-meeting limitation in the PR #10 review.
