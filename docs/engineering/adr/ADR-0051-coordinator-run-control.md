@@ -61,14 +61,18 @@ The coordinator's own actions are repeatable owner commands or local transaction
   - A new range can't overlap published coverage until re-analysis exists (FR-25).
   - Manual skips leave gaps in findings and can interrupt issue continuity.
   - Issues first raised at two meetings on the same day get separate identities.
+  - A meeting rescheduled into a later range blocks that range's publication, and the run fails without a halt code.
 - **Follow-ups:**
   - owner-side membership checks
   - scheduled runs (FR-10, FR-17)
   - re-analysis after corrections (FR-25)
   - an analysis abandon route
+  - a planning-time halt for a meeting that is already published
 
 ## AI assistance and provenance
 
 Claude ran a design arena: three independent candidate designs and a cross-judge, with the synthesis recorded in the T11 planning notes. It drafted this record. Kazim accepted the decisions on November 24, 2026, including manual skip and the default-off automatic-publish toggle. Codex implemented the accepted plan and updated this record. Its status remains Proposed; automated verification is recorded separately. During review of PR #8, Michael Avila asked for the empty-discovery halt and for refusing a discovery retry once meetings are saved. Claude implemented both.
 
 On November 24, 2026, Kazim accepted declared skips at run start for the T14 run. Claude drafted the declared-skip and source-role revisions from the T14 design arena.
+
+Michael Avila identified the rescheduled-meeting limitation in the PR #10 review.

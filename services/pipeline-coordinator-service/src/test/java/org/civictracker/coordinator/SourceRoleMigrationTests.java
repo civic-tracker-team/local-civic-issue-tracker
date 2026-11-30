@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 /** Exercises the upgrade on isolated, migration-owned fixture tables. */
 class SourceRoleMigrationTests {
   @Test
-  void legacyAndCarriedSourcesGetTheOriginalPreparationAndUnmatchedOrAmbiguousRowsFail() throws Exception {
+  void legacyAndCarriedSourcesGetTheOriginalPreparationAndUnmatchedOrAmbiguousRowsFail()
+      throws Exception {
     String sql;
     try (var stream = getClass().getResourceAsStream("/db/migration/V5__source_roles.sql")) {
       sql = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
