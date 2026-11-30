@@ -58,3 +58,4 @@ Records name the requirements version they use. Later records can refine an earl
 | ADR-0051 | Drive bounded runs with a reconciling coordinator | 2026-11-24 |
 | ADR-0054 | Select analysis documents before preparation | 2026-11-24 |
 | ADR-0055 | Send ambiguous PDF pages to full-page OCR by profile setting | 2026-11-29 |
+| ADR-0056 | Accept evidence ranges that cross sections of one document | 2026-11-29 |

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class FindingsRegressionTests {
   @Test
-  void globalCitationsRejectOldUnitsAndCrossSectionRanges() {
+  void globalCitationsRejectOldUnitsAndAcceptSameDocumentCrossSectionRanges() {
     var input = input();
     var index = CitationIndex.build(input);
     var valid = reply(ACTION, "[]", "[]");
@@ -26,12 +26,15 @@ class FindingsRegressionTests {
             valid.replace("\"firstLine\":4", "\"unit\":\"U99\",\"firstLine\":4"), index, input));
     var cross =
         assertInstanceOf(
-            Interpretation.Unresolved.class,
+            Interpretation.Interpreted.class,
             ModelContract.interpret(
                 valid.replace("\"firstLine\":4", "\"firstLine\":3"), index, input));
+    assertTrue(cross.accepted(), cross.problems().toString());
     assertEquals(
-        List.of(new Problem(Problem.Code.RANGE_CROSSES_UNITS, "developments[0].evidence[0]")),
-        cross.problems());
+        List.of(
+            "Agenda",
+            "It is recommended that Council receive the report.\nRESULT: direct a study [6-1]"),
+        cross.candidates().evidence().stream().map(e -> e.source().text()).toList());
     var outside =
         assertInstanceOf(
             Interpretation.Unresolved.class,

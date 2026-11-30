@@ -69,11 +69,13 @@ class GlobalLineTests {
   }
 
   @Test
-  void crossSectionRangesAreRejectedWithoutSplitting() throws Exception {
-    var result =
-        assertInstanceOf(CitationIndex.Invalid.class, lookup(CitationIndex.build(input()), 3, 4));
-    assertEquals("RANGE_CROSSES_UNITS", result.code().name());
+  void crossSectionRangesResolveWithoutChangingTheirBounds() throws Exception {
     var input = input();
+    var result =
+        assertInstanceOf(CitationIndex.Found.class, lookup(CitationIndex.build(input), 3, 4));
+    assertEquals(
+        List.of("last\r\n", "😀 other"),
+        result.spans().stream().map(CitationIndex.Span::text).toList());
     String raw =
         """
         {"developments":[{"finding":{"kind":"PROPOSAL","proposedBy":"NOT_STATED","planned":[]},"does":"study",
@@ -81,12 +83,13 @@ class GlobalLineTests {
         """;
     var outcome =
         assertInstanceOf(
-            Interpretation.Unresolved.class,
+            Interpretation.Interpreted.class,
             ModelContract.interpret(raw, CitationIndex.build(input), input));
-    assertEquals(
-        List.of(new Problem(Problem.Code.RANGE_CROSSES_UNITS, "developments[0].evidence[0]")),
-        outcome.problems());
-    assertTrue(outcome.traces().getFirst().spans().isEmpty());
+    assertTrue(outcome.accepted(), outcome.problems().toString());
+    assertEquals(result.spans(), outcome.traces().getFirst().spans());
+    assertEquals("U1", outcome.traces().getFirst().unit());
+    assertEquals(3, outcome.traces().getFirst().firstLine());
+    assertEquals(4, outcome.traces().getFirst().lastLine());
   }
 
   @Test

@@ -60,8 +60,9 @@ class ContractDetailTests {
                 output,
                 temporary.resolve("gate")));
     var receipt = EvaluationJson.MAPPER.readTree(Files.readString(output.resolve("receipt.json")));
-    assertEquals("grounded-findings-3", receipt.path("contractRevision").asText());
-    assertEquals("unit-6c-synthetic-wording", receipt.path("contractRevisionDetail").asText());
+    assertEquals("grounded-findings-4", receipt.path("contractRevision").asText());
+    assertEquals(
+        "same-document-cross-section-ranges", receipt.path("contractRevisionDetail").asText());
     var messages =
         EvaluationJson.MAPPER.readTree(Files.readString(output.resolve("messages.json")));
     assertEquals(
