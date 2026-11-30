@@ -3,6 +3,7 @@ package org.civictracker.analysis;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import java.util.Map;
 import org.civictracker.analysis.domain.CitationIndex;
 import org.civictracker.analysis.evaluation.EvaluationJson;
 import org.civictracker.analysis.model.Interpretation;
@@ -31,15 +32,23 @@ class CrossSectionContractTests {
   @Test
   void renderedMessagesAndSchemaKeepTheirFrozenHashes() {
     var request = ModelContract.request(CitationIndex.build(CrossSectionFixture.input()));
+    // The prompt resource is checked out with platform line endings.
+    var messages =
+        request.messages().stream()
+            .map(message ->
+                Map.of(
+                    "role", message.get("role"),
+                    "content", message.get("content").replace("\r\n", "\n")))
+            .toList();
     System.out.println(
         "A2 frozen messages SHA-256 "
-            + EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(request.messages())));
+            + EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(messages)));
     System.out.println(
         "A2 frozen schema SHA-256 "
             + EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(request.schema())));
     assertEquals(
-        "bd2ba639d2dc4ed809816a5e65167e29797d3061461e9e2fbae9c32c4c3ba5fa",
-        EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(request.messages())));
+        "216eec60db7a2bd7179a4a4d4c7c9f33d70d7ae0a1b2d5699fac89305943fa65",
+        EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(messages)));
     assertEquals(
         "8a40d799b1297d49028219de41d78261fa2aa4324fa104ff7bab7b00e08950bf",
         EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(request.schema())));
