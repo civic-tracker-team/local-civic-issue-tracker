@@ -104,6 +104,22 @@ class SearchHttpTests {
   }
 
   @Test
+  void aRetainedOnlyRecordIsSearchedByTitleEvenWhenAnAbandonedRunSealedItsText()
+      throws Exception {
+    fixture.publishRetainedOnlyRecord();
+    assertEquals(Indexer.Outcome.BUILT, indexer.refresh());
+    assertEquals(0, search("narwhal", null).path("totals").path("records").asLong());
+    assertFalse(OWNERS.requested.stream().anyMatch(path -> path.contains(
+        SyntheticPublication.id("P-traffic-abandoned").toString())));
+    var found = search("traffic study", "records");
+    assertEquals(1, found.path("totals").path("records").asLong());
+    var hit = found.path("records").get(0);
+    assertEquals(SyntheticPublication.TRAFFIC.toString(), hit.path("id").asString());
+    assertFalse(hit.path("details").path("textSearched").asBoolean());
+    assertEquals(1, found.path("collection").path("recordsSearchedByTitleOnly").asLong());
+  }
+
+  @Test
   void aMisrouted404IsAFailureNotAnEmptyCollection() throws Exception {
     OWNERS.fail("/internal/v1/publications/current", 404);
     assertEquals(Indexer.Outcome.FAILED, indexer.refresh());

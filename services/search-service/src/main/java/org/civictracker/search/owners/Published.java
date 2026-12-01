@@ -31,8 +31,8 @@ public final class Published {
   }
 
   /**
-   * A pinned publication. {@code preparations} holds the preparation the manifest pins for a
-   * source version, when the coordinator states one.
+   * A pinned publication. {@code preparations} holds the preparation the manifest pins for each
+   * ANALYSIS_INPUT source version. RETAINED_ONLY versions have none.
    */
   public record Manifest(
       UUID publicationId,

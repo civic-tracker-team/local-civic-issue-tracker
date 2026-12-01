@@ -4,7 +4,7 @@
 - **Date:** 2026-11-25
 - **Decider:** Michael Avila
 - **Related requirements:** FR-02, FR-36, FR-37, FR-43, FR-44, FR-45; NFR-13; V-02, V-23, V-29
-- **Related decisions:** ADR-0007, ADR-0008, ADR-0010, ADR-0017, ADR-0029, ADR-0051
+- **Related decisions:** ADR-0007, ADR-0008, ADR-0010, ADR-0017, ADR-0029, ADR-0051, ADR-0054
 
 ## Context
 
@@ -19,8 +19,8 @@ Search must answer from published results while a run is in progress (NFR-13). U
 - **What is indexed.**
   - Issues are named by their latest mention among the published revisions.
   - Each prepared page or agenda section of a record is its own row, and results are grouped back into one hit per pinned version.
-  - A record's text comes from the preparation the manifest pins for it, when the manifest states one. Otherwise search uses the cited preparation, or the only sealed one.
-  - A record is searched by its title alone when that choice is ambiguous or the preparation has no text, and responses report the count.
+  - A record's text comes only from the preparation the manifest pins for an `ANALYSIS_INPUT` source (ADR-0054). Search never picks a preparation from Records.
+  - A `RETAINED_ONLY` source, or a pinned preparation with no text, is searched by its title, agenda item and meeting alone, and responses report the count.
 - **Slim results.** The public route `GET /api/v1/search` returns a list per selected type. Each hit has an ID, label, date, location, plain-text snippet fragments and a few kind-specific details per hit. It also returns the publication ID, coverage, record types and per-type totals. The T10 routes load full pages through the owners.
 - **Record titles.** The records version read now returns the portal title it already kept, so search and the T10 routes can label records.
 
@@ -42,14 +42,14 @@ Search must answer from published results while a run is in progress (NFR-13). U
   - Each new publication is reindexed in full, which suits Release 1 sizes but not a large archive.
   - Snippets come from PostgreSQL headlines, which can drop tag-like text.
   - Ranking uses `ts_rank` only, with no tuning against reviewed queries yet.
-  - Until the manifest states preparation IDs, two values come from Records at build time rather than from the manifest: the fallback preparation for a version no revision cites, and the record title. A later unpublished run can change either, so an uncited record's text or a title can come from outside the publication. Search already uses a pinned preparation ID when one is present, so the first gap closes once the coordinator adds it.
+  - Retained-only records, which can be most of a publication, match on their title and context only, not on their text.
+  - The record title still comes from Records at build time rather than from the manifest, so a later unpublished run can change it.
   - The indexer must run in one process, because two could move the current index back to an older publication.
 - **Follow-ups:**
-  - Have the coordinator put the preparation ID in the manifest's source entries. It already stores one for each run input.
   - Agree the V-02 reference queries with known relevant records.
   - Run the T14 integration against published data.
   - Consider owner-side membership checks.
 
 ## AI assistance and provenance
 
-Claude assessed the T09 scope from the SPMP, SRS v2.0, ADR-0051 and the open T08 and T11 pull requests, and proposed these choices. On November 25, 2026, Michael chose PostgreSQL full-text search per publication, slim results, exposing the record title, and building on `main` against the documented owner contracts with test doubles. Claude implemented them and drafted this record. Its status remains Proposed, and no integration with the live coordinator, records or analysis services is claimed here.
+Claude assessed the T09 scope from the SPMP, SRS v2.0, ADR-0051 and the open T08 and T11 pull requests, and proposed these choices. On November 25, 2026, Michael chose PostgreSQL full-text search per publication, slim results, exposing the record title, and building on `main` against the documented owner contracts with test doubles. Claude implemented them and drafted this record. On November 29, 2026, Kazim noted on the pull request that the coordinator's source roles and preparation IDs (ADR-0054) would make the earlier fallback index text an abandoned run had sealed. He asked that retained-only and unpinned sources be searched by title only. On November 30, 2026, Michael asked Claude to make that change, and Claude revised this record to match. Its status remains Proposed, and no integration with the live coordinator, records or analysis services is claimed here.
