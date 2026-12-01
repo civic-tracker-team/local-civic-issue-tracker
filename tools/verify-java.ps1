@@ -16,7 +16,8 @@ $names = @('POSTGRES_PASSWORD', 'RECORDS_DB_URL', 'RECORDS_DB_USER',
     'ANALYSIS_DB_PASSWORD', 'ANALYSIS_MIGRATION_USER', 'ANALYSIS_MIGRATION_PASSWORD',
     'ANALYSIS_STORAGE_ROOT', 'COORDINATOR_DB_URL', 'COORDINATOR_DB_USER',
     'COORDINATOR_DB_PASSWORD', 'COORDINATOR_MIGRATION_USER', 'COORDINATOR_MIGRATION_PASSWORD',
-    'COORDINATOR_MAX_MEETINGS')
+    'COORDINATOR_MAX_MEETINGS', 'SEARCH_DB_URL', 'SEARCH_DB_USER', 'SEARCH_DB_PASSWORD',
+    'SEARCH_MIGRATION_USER', 'SEARCH_MIGRATION_PASSWORD')
 $previous = @{}
 foreach ($name in $names) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -48,6 +49,10 @@ try {
     $env:COORDINATOR_MIGRATION_PASSWORD = [Guid]::NewGuid().ToString('N')
     # Synthetic test configuration, not a production run limit.
     $env:COORDINATOR_MAX_MEETINGS = '10'
+    $env:SEARCH_DB_USER = 'lcit_search_runtime'
+    $env:SEARCH_DB_PASSWORD = [Guid]::NewGuid().ToString('N')
+    $env:SEARCH_MIGRATION_USER = 'lcit_search_migrator'
+    $env:SEARCH_MIGRATION_PASSWORD = [Guid]::NewGuid().ToString('N')
     Invoke-DockerChecked -Arguments @('run', '-d', '--name', $container,
         '--label', "lcit.purpose=$purpose", '--env', 'POSTGRES_PASSWORD',
         '--env', 'POSTGRES_DB=lcit_records_test', '-p', '127.0.0.1::5432',
@@ -80,6 +85,12 @@ try {
         -v "migration_password=$env:COORDINATOR_MIGRATION_PASSWORD" `
         -v "runtime_role=$env:COORDINATOR_DB_USER" -v "runtime_password=$env:COORDINATOR_DB_PASSWORD"
     if ($LASTEXITCODE -ne 0) { throw 'Coordinator database provisioning failed.' }
+    $searchBootstrap = Get-Content (Join-Path $repoRoot 'infra/postgres/search-bootstrap.sql') -Raw
+    $searchBootstrap | & docker exec -i $container psql -U postgres -d lcit_records_test `
+        -v ON_ERROR_STOP=1 -v "migration_role=$env:SEARCH_MIGRATION_USER" `
+        -v "migration_password=$env:SEARCH_MIGRATION_PASSWORD" `
+        -v "runtime_role=$env:SEARCH_DB_USER" -v "runtime_password=$env:SEARCH_DB_PASSWORD"
+    if ($LASTEXITCODE -ne 0) { throw 'Search database provisioning failed.' }
 
     $binding = Invoke-DockerChecked -Arguments @('port', $container, '5432/tcp')
     $port = ($binding.Trim() -split ':')[-1]
@@ -87,6 +98,7 @@ try {
     $env:RECORDS_STORAGE_ROOT = Join-Path $outputRoot 'storage'
     $env:COORDINATOR_DB_URL = $env:RECORDS_DB_URL
     $env:ANALYSIS_DB_URL = $env:RECORDS_DB_URL
+    $env:SEARCH_DB_URL = $env:RECORDS_DB_URL
     $env:ANALYSIS_STORAGE_ROOT = Join-Path $outputRoot 'analysis-storage'
     $mavenArguments = @('--batch-mode', '--no-transfer-progress', 'clean', 'verify')
     if ($MavenRepository) { $mavenArguments += "-Dmaven.repo.local=$MavenRepository" }
