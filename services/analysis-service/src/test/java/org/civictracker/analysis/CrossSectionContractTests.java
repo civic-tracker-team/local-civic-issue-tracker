@@ -40,12 +40,6 @@ class CrossSectionContractTests {
                     "role", message.get("role"),
                     "content", message.get("content").replace("\r\n", "\n")))
             .toList();
-    System.out.println(
-        "A2 frozen messages SHA-256 "
-            + EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(messages)));
-    System.out.println(
-        "A2 frozen schema SHA-256 "
-            + EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(request.schema())));
     assertEquals(
         "216eec60db7a2bd7179a4a4d4c7c9f33d70d7ae0a1b2d5699fac89305943fa65",
         EvaluationJson.sha256(EvaluationJson.MAPPER.writeValueAsBytes(messages)));

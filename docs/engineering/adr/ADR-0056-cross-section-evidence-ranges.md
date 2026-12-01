@@ -1,6 +1,6 @@
 # ADR-0056: Accept evidence ranges that cross sections of one document
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-13 to FR-16, FR-35, DR-06
@@ -35,15 +35,21 @@ The prompt, the schema and the model's input are unchanged, so every reply that 
   - Model input and earlier valid results are unaffected.
 - **Negative:**
   - A cross-page citation includes the page footer and header lines between the two parts, so the evidence carries some boilerplate.
+  - Ranges have no page limit, so one citation can cover many pages and include every header and footer between them.
   - The prompt still states the old rule, so the instruction and the acceptance rule now differ.
   - Readers show such evidence as separate passages, one per page.
 - **Follow-ups:**
   - Align the instruction wording with the rule when the contract is next revised.
   - Consider leaving out repeated page headers and footers from evidence.
+  - Consider a page limit for ranges if later meetings show longer ones.
+
+**Range size in Release 1.** In the published Release 1 run, 3 of 58 citations crossed a page, all the same two-page range in the 1399 minutes. Across all 17 saved replies from the run, including rejected ones, same-document cross-page ranges covered 2 to 5 pages, at most 167 lines.
 
 ## AI assistance and provenance
 
 Claude traced both rejected replies to page breaks in the minutes during the Release 1 run, using the saved attempt files, and drafted this record. Kazim chose to change the acceptance rule and rerun on November 29, 2026, over trying more seeds or falling back. No implementation or run result is claimed here.
+
+Claude measured the Release 1 range sizes in response to Michael Avila's PR #11 review, and the range-size paragraph reports those run results. Kazim marked the record accepted on November 30, 2026.
 
 ## References
 
