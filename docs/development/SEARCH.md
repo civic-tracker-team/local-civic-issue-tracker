@@ -59,7 +59,7 @@ Every published meeting is searchable, including cancelled, skipped and empty on
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Required, 1 to 200 characters. Words must all match. Quoted phrases, `or` and `-word` follow PostgreSQL `websearch_to_tsquery`. |
+| `q` | Required, 1 to 200 characters. Words must all match. Quoted phrases, `or` and `-word` follow PostgreSQL `websearch_to_tsquery`. In a record, the words must match its title, agenda item and meeting, together with one page or agenda section. `-word` excludes a record that contains the word anywhere. |
 | `types` | `issues`, `records`, `meetings`, comma-separated or repeated. All three when omitted. |
 | `limit` | Results per selected type, 1 to 50, default 10 |
 | `offset` | Results to skip in each selected type, 0 to 1000, default 0 |

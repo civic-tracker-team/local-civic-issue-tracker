@@ -120,6 +120,19 @@ class SearchHttpTests {
   }
 
   @Test
+  void anExcludedWordAnywhereInARecordExcludesIt() throws Exception {
+    publishFirst();
+    // The staff report mentions parking in its title and on page 1, and cost only on page 2.
+    var all = ids(search("parking", "records").path("records"));
+    assertTrue(all.contains(STAFF_REPORT.toString()));
+    var excluded = search("parking -cost", "records");
+    var kept = ids(excluded.path("records"));
+    assertFalse(kept.contains(STAFF_REPORT.toString()));
+    assertEquals(all.size() - 1, kept.size());
+    assertEquals(kept.size(), excluded.path("totals").path("records").asLong());
+  }
+
+  @Test
   void accentsDoNotAffectMatching() throws Exception {
     fixture.publishAccentedMeeting();
     assertEquals(Indexer.Outcome.BUILT, indexer.refresh());
