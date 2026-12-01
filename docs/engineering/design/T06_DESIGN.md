@@ -6,6 +6,8 @@ T06 evaluates local whole-meeting inference before the team adopts a production 
 
 The T06 contract is frozen at `grounded-findings-3` with the final instruction wording of November 18, 2026. It was developed on two development meetings and was not tuned beyond them. This is a feasibility result, not a production model or profile choice. Final evaluation and reference approval remain separate.
 
+ADR-0056 adds `grounded-findings-4`, detail `same-document-cross-section-ranges`, on November 29, 2026. It accepts ranges across sections of one document without changing the prompt, examples, schema or rendered messages. Saved successful revision-3 trials remain importable and retain their receipt's revision. The frozen instruction still prohibits crossing sections; aligning that wording is deferred to a later contract revision.
+
 `ModelContract.request` builds the input, messages and schema together. `ModelContract.interpret` parses the reply, resolves citations and validates candidates. It returns a typed malformed, unresolved or interpreted outcome.
 
 Each request contains a whole meeting and any frozen earlier issue context. Records reads check owner receipts and retrieve every selected content page. Future issue context is rejected. Selected text stays complete, including blank lines. Capacity failures do not trigger source dropping, summaries or automatic chunking.
@@ -35,7 +37,7 @@ Kazim made two scope decisions on November 17, 2026. T5 includes agenda recommen
 
 A citation contains only `firstLine` and `lastLine`, with inclusive global bounds. Analysis resolves it to exact prepared spans. Adjacent lines in one segment retain their exact slice, while separate segments remain separate evidence references. Canonical evidence includes permanent source identities and zero-based Unicode code-point offsets with an exclusive end. Validation checks that slice directly rather than searching for a quotation.
 
-Out-of-range, reversed, cross-unit and whitespace-only selections reject the reply. Analysis never splits, clamps, repairs or reassigns a range. An unresolved outcome reports citation root causes without secondary errors from partial candidates.
+Out-of-range, reversed, cross-document and whitespace-only selections reject the reply. A same-document range may cross sections and produces exact spans for each selected segment, preserving each span's unit position, segment position and locator. Analysis never changes the selected bounds, clamps them or substitutes another source. The trace's unit identifies the first line's section. An unresolved outcome reports citation root causes without secondary errors from partial candidates.
 
 Within a development, links with the same issue and basis merge into one canonical association. Evidence is deduplicated by exact span in first-use order. Each later link receives `LINKS_MERGED`. Different bases remain separate and fail as `DUPLICATE_ASSOCIATION`. Raw links and resolution traces remain available.
 
@@ -44,7 +46,8 @@ These codes invalidate a reply or canonical candidate:
 | Area | Codes |
 |---|---|
 | Shape and content | `MALFORMED_REPLY`, `EMPTY_TEXT` |
-| Citation selection | `LINE_OUT_OF_RANGE`, `REVERSED_RANGE`, `RANGE_CROSSES_UNITS`, `BLANK_RANGE`, `MISSING_EVIDENCE` |
+| Citation selection | `LINE_OUT_OF_RANGE`, `REVERSED_RANGE`, `RANGE_CROSSES_DOCUMENTS`, `BLANK_RANGE`, `MISSING_EVIDENCE` |
+| Legacy citation selection | `RANGE_CROSSES_UNITS`, retained for older receipts and summaries, not produced for new replies |
 | Identities and references | `DUPLICATE_ID`, `UNKNOWN_ISSUE`, `DUPLICATE_ASSOCIATION`, `UNKNOWN_PRIOR_ISSUE`, `UNRESOLVED_EVIDENCE_REFERENCE` |
 | Source integrity | `EVIDENCE_TEXT_MISMATCH` |
 | Dates | `INVALID_CALENDAR_DATE`, `REVERSED_DATE_RANGE`, `OCCURRENCE_WITHOUT_RECORD`, `OCCURRENCE_AFTER_MEETING`, `MEETING_DATE_MISMATCH` |
