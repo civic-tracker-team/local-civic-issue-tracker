@@ -84,6 +84,9 @@ class RecordPreparationTests {
     registry.add("records.security.maintainers.maintainer", () -> HASH);
     registry.add("records.preparation.profiles.fixture.revision", () -> "test-1");
     registry.add("records.preparation.profiles.fixture.ocr-fingerprint", () -> "fixture-v1");
+    registry.add("records.preparation.profiles.full.revision", () -> "test-1");
+    registry.add("records.preparation.profiles.full.ocr-fingerprint", () -> "fixture-v1");
+    registry.add("records.preparation.profiles.full.ambiguous-pages", () -> "FULL_PAGE_OCR");
     registry.add(
         "records.preparation.ocr-base-url", () -> "http://127.0.0.1:" + OCR.getAddress().getPort());
     registry.add("records.preparation.ocr-token", () -> TOKEN);
@@ -229,6 +232,158 @@ class RecordPreparationTests {
       document.save(bytes);
       return bytes.toByteArray();
     }
+  }
+
+  private void target(
+      Fixture fixture, UUID acquisition, int ordinal, String family, String title, String item) {
+    String payload =
+        jdbc.queryForObject(
+            "select target_json from records.acquisition_item where operation_id=?",
+            String.class,
+            fixture.acquisition());
+    var node = (tools.jackson.databind.node.ObjectNode) json.readTree(payload);
+    node.put("family", family);
+    node.put("title", title);
+    if (item == null) node.putNull("itemId");
+    else node.put("itemId", item);
+    jdbc.update(
+        "update records.acquisition_item set operation_id=?,ordinal=?,target_json=? where"
+            + " operation_id=?",
+        acquisition,
+        ordinal,
+        json.writeValueAsString(node),
+        fixture.acquisition());
+  }
+
+  private OperationViews.PreparationCommand selected(Fixture fixture, String selection) {
+    var node = (tools.jackson.databind.node.ObjectNode) json.valueToTree(command(fixture, false));
+    node.put("documentSelection", selection);
+    return json.treeToValue(node, OperationViews.PreparationCommand.class);
+  }
+
+  @Test
+  void selectedInputsReuseSealedAgendaAndMinutesWithoutOcrOrFingerprintChanges() throws Exception {
+    var agenda = fixture(pdf(false, 1), Format.PDF);
+    var minutes = fixture(pdf(false, 1), Format.PDF);
+    var report = fixture(pdf(false, 1), Format.PDF);
+    var excluded = fixture(pdf(true, 1), Format.PDF);
+    target(agenda, agenda.acquisition(), 0, "document-list", "Agenda", null);
+    target(minutes, agenda.acquisition(), 1, "document-list", "Minutes", null);
+    target(report, agenda.acquisition(), 2, "attachment-history", "Unusual title", "item-1");
+    target(excluded, agenda.acquisition(), 3, "attachment-history", "Draft minutes", "item-1");
+    int calls = CALLS.get();
+    var b = selected(agenda, "AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS");
+    finish(b);
+    var bResults = reads.results(b.operationId(), 0, 20).items();
+    assertEquals(3, bResults.size());
+    var a = selected(agenda, "AGENDA_MINUTES");
+    finish(a);
+    var aResults = reads.results(a.operationId(), 0, 20).items();
+    assertEquals(2, aResults.size());
+    assertEquals(bResults.subList(0, 2), aResults);
+    assertEquals(calls, CALLS.get());
+    var bInput =
+        json.readTree(
+            jdbc.queryForObject(
+                "select input_json from records.record_operation where id=?",
+                String.class,
+                b.operationId()));
+    var aInput =
+        json.readTree(
+            jdbc.queryForObject(
+                "select input_json from records.record_operation where id=?",
+                String.class,
+                a.operationId()));
+    assertEquals(bInput.get("specification"), aInput.get("specification"));
+    assertEquals(bInput.get("fingerprint"), aInput.get("fingerprint"));
+    assertEquals("native-first-4", aInput.get("specification").get("pipeline").asText());
+    assertTrue(
+        operations
+            .status(a.operationId())
+            .notes()
+            .contains("SELECTION_COUNTS:agenda=1,minutes=1,itemDocuments=0,excluded=2"));
+  }
+
+  @Test
+  void selectionChangesConflictOnReplayAndReplacement() throws Exception {
+    var fixture = fixture(pdf(false, 1), Format.PDF);
+    target(fixture, fixture.acquisition(), 0, "document-list", "Agenda", null);
+    var command = selected(fixture, "AGENDA_MINUTES");
+    preparation.accept(command);
+    var changed = (tools.jackson.databind.node.ObjectNode) json.valueToTree(command);
+    changed.put("documentSelection", "AGENDA_MINUTES_ITEM_FIRST_DOCUMENTS");
+    var replay =
+        assertThrows(
+            OperationProblem.class,
+            () ->
+                preparation.accept(
+                    json.treeToValue(changed, OperationViews.PreparationCommand.class)));
+    assertEquals(409, replay.status());
+    assertEquals("OPERATION_INPUT_CONFLICT", replay.code());
+    jdbc.update(
+        "update records.record_operation set"
+            + " state='FAILED',completed_at=now(),error_code='SYNTHETIC' where id=?",
+        command.operationId());
+    UUID replacement = UUID.randomUUID();
+    owned.add(replacement);
+    changed.put("operationId", replacement.toString());
+    changed.put("replacesOperationId", command.operationId().toString());
+    var conflict =
+        assertThrows(
+            OperationProblem.class,
+            () ->
+                preparation.accept(
+                    json.treeToValue(changed, OperationViews.PreparationCommand.class)));
+    assertEquals(409, conflict.status());
+    assertEquals("REPLACEMENT_WORK_CONFLICT", conflict.code());
+  }
+
+  @Test
+  void emptySelectionSucceedsAndLegacyStoredInputStillReplays() throws Exception {
+    var f = fixture(pdf(true, 1), Format.PDF);
+    target(f, f.acquisition(), 0, "document-list", "Packet", null);
+    var command = selected(f, "AGENDA_MINUTES");
+    int calls = CALLS.get();
+    preparation.accept(command);
+    assertTrue(worker.processNext());
+    var status = operations.status(command.operationId());
+    assertEquals(State.SUCCEEDED, status.state());
+    assertTrue(status.notes().contains("NO_SELECTED_ORIGINALS"));
+    assertTrue(status.notes().contains("SELECTION_WITHOUT_AGENDA"));
+    assertTrue(status.notes().contains("SELECTION_WITHOUT_MINUTES"));
+    assertEquals(calls, CALLS.get());
+    var legacy = command(f, false);
+    preparation.accept(legacy);
+    var input =
+        (tools.jackson.databind.node.ObjectNode)
+            json.readTree(
+                jdbc.queryForObject(
+                    "select input_json from records.record_operation where id=?",
+                    String.class,
+                    legacy.operationId()));
+    input.remove("documentSelection");
+    jdbc.update(
+        "update records.record_operation set input_json=? where id=?",
+        json.writeValueAsString(input),
+        legacy.operationId());
+    assertEquals(legacy.operationId(), preparation.accept(legacy).id());
+  }
+
+  @Test
+  void ambiguousPolicySeparatesSealedPreparationsAndFingerprints() throws Exception {
+    var fixture = fixture(pdf(false, 1), Format.PDF);
+    var legacy = command(fixture, false);
+    UUID first = finish(legacy);
+    var next = command(fixture, false);
+    var full =
+        new OperationViews.PreparationCommand(
+            next.operationId(), next.acquisitionOperationId(), next.runId(), "full", false);
+    UUID second = finish(full);
+    assertNotEquals(first, second);
+    var a = reads.content(fixture.retained().versionId(), first, 0, 1);
+    var b = reads.content(fixture.retained().versionId(), second, 0, 1);
+    assertNotEquals(a.profileFingerprint(), b.profileFingerprint());
+    assertEquals(a.units().getFirst().nativeText(), b.units().getFirst().nativeText());
   }
 
   @Test

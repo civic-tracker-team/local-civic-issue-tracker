@@ -173,7 +173,8 @@ public class RecordsOperations {
           var newAcquisition =
               json.readValue(required(after.acquisitionOperationId()).inputJson, Acquisition.class);
           if (!oldAcquisition.meetingId().equals(newAcquisition.meetingId())
-              || !Objects.equals(before.runId(), after.runId())) {
+              || !Objects.equals(before.runId(), after.runId())
+              || !Objects.equals(before.documentSelection(), after.documentSelection())) {
             throw new OperationProblem(409, "REPLACEMENT_WORK_CONFLICT");
           }
         }

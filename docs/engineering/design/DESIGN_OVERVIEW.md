@@ -23,21 +23,21 @@ Services exchange serialized values through HTTP APIs. Their Java clients can ex
 
 ## Processing
 
-The coordinator groups consecutive whole meetings up to a configurable meeting count. Records prepares the selected inputs before analysis begins. Official meeting date determines processing order, and each meeting's analysis finishes before the next meeting starts.
+The coordinator groups consecutive whole meetings up to a configurable meeting count. Each run fixes a document selection and may declare meetings to skip before acquisition. Records retains all originals and prepares only the selected inputs before analysis begins. Official meeting date determines processing order, and each meeting's analysis finishes before the next meeting starts.
 
 Native extraction is preferred when it recovers the required content. OCR handles ordinary scans as well as maps and graphics. Preparation retains the exact source association, text and locations needed for later evidence references. A successful download is not proof of successful extraction.
 
 Later meetings and runs remain pending while an earlier processing failure is unresolved. Successful analysis can still report an unknown date, unavailable outcome or unsupported connection. Those findings differ from a failure to retrieve or process a required input.
 
-Records has its own durable operations and recovery controls. Coordinator-wide admission, historical replay and publication remain planned parts of the design. A records operation is not a complete cross-service run.
+Records has its own durable operations and recovery controls. The coordinator implements bounded admission, ordered progression and cumulative publication. Historical replay remains planned. A records operation is not a complete cross-service run.
 
 ## Storage and publication
 
 Original files use persistent storage, while PostgreSQL holds their references, metadata and queryable content. Each service owns its schema. Consumers use the owner's API, and neither OCR nor the model runtime has application SQL access.
 
-Analysis saves immutable meeting revisions in its own schema, including finding kinds, dates, evidence, issue mentions and associations. A durable analyze-meeting operation calls the frozen evaluator and commits findings only after validation. Explicit earlier revisions provide prior-issue context. Internal reads and verified trial imports are implemented; coordinator-wide ordering and publication remain separate. The [analysis operations guide](../../development/ANALYSIS_OPERATIONS.md) describes the implemented interface.
+Analysis saves immutable meeting revisions in its own schema, including finding kinds, dates, evidence, issue mentions and associations. A durable analyze-meeting operation calls the frozen evaluator and commits findings only after validation. Explicit earlier revisions provide prior-issue context. Internal reads and verified trial imports are implemented. The coordinator controls cross-meeting ordering and publication. The [analysis operations guide](../../development/ANALYSIS_OPERATIONS.md) describes the implemented interface.
 
-Public reads will use a publication manifest containing exact source versions and analysis revisions. The coordinator advances the published view after a bounded run succeeds. Users keep access to the previous view during processing or failure. A historical correction keeps that view until the affected later history has also been rebuilt.
+The coordinator exposes a publication manifest containing exact source versions, pinned preparation IDs and analysis revisions. Source roles distinguish analysis inputs from retained-only originals. Carried-forward meetings keep their original references. Release 1 consumers must enforce membership from it. The coordinator advances the published view after a bounded run succeeds. Users keep access to the previous view during processing or failure. Historical correction and rebuilding remain planned. The [coordinator guide](../../development/COORDINATOR_RUNS.md) describes run control and publication.
 
 ## Evidence and issue history
 
@@ -52,5 +52,6 @@ Histories use the relevant evidence currently available, including later sources
 - [Record acquisition](T04_DESIGN.md) explains PrimeGov discovery and retrieval.
 - [Record preparation](T05_DESIGN.md) explains extraction, OCR and retained content.
 - [Model evaluation](T06_DESIGN.md) explains whole-meeting feasibility trials and candidate validation.
+- [Finding views](T08_DESIGN.md) explains issue timelines, meeting developments and source passages built from saved findings.
 
 Individual rationales are recorded in the architecture decision records. Codex assisted with organizing these design documents and checking their consistency with the requirements and code. Kazim Yigit Ablay selected the recorded design choices.

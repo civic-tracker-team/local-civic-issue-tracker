@@ -44,6 +44,16 @@ When the model links an issue to a prior label, the new mention attaches to the 
   - Measure duplicate and wrong links in T16.
   - Revisit OQ-05 after Release 1.
 
+**Release 1 result, November 30, 2026.** In the Release 1 run, the model received the earlier issues as prior context, but it never set `priorIssueId`. That held across all 17 replies at seeds 1, 2 and 3. So no issue continues across meetings, and every published issue covers one meeting. The worked examples show only `PRIOR ISSUES: none` and null prior IDs, and no instruction describes the field.
+
+Two probes outside the contract tested fixes:
+- An added instruction and example produced some correct links. It also produced a wrong join, replies that ran out of output, and a reply that copied the prior list.
+- A separate link-only model call linked almost every new issue to some prior. In one meeting, 11 of 13 links were wrong.
+
+Release 1 therefore ships duplicate issues, as the T07 plan allowed. Linking needs a redesign with trials after Release 1. Candidates are exact official identifiers, such as ordinance numbers, and a revised contract. Duplicate and wrong links are still to be measured in T16.
+
 ## AI assistance and provenance
 
 Claude drafted this record from the contract code, the T06 trial records and the agreed Release 1 re-plan. It flagged that prior-issue linking has no trial evidence. Kazim selects the decision. No model behavior or test result is claimed by this record.
+
+Claude analyzed the Release 1 replies and the two linking probes and drafted the result paragraph, which reports the model behavior observed after the original record. Kazim chose to publish without cross-meeting links on November 30, 2026.

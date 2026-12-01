@@ -13,6 +13,91 @@ import org.civictracker.analysis.domain.MeetingInput;
 import org.junit.jupiter.api.Test;
 
 class CitationIndexTests {
+  @Test
+  void resolvesLastAndFirstLinesAcrossTwoSectionsOfOneDocument() {
+    var input = CrossSectionFixture.input();
+    var index = CitationIndex.build(input);
+    var spans = assertInstanceOf(CitationIndex.Found.class, index.resolveLines(3, 4)).spans();
+    assertEquals(
+        List.of("the bridge plan.\n", "Page heading\n"),
+        spans.stream().map(CitationIndex.Span::text).toList());
+    assertEquals(
+        List.of(
+            input.sources().getFirst().units().get(0).segments().get(1).id(),
+            input.sources().getFirst().units().get(1).segments().get(1).id()),
+        spans.stream().map(CitationIndex.Span::segmentId).toList());
+    assertEquals(List.of(0, 0), spans.stream().map(CitationIndex.Span::start).toList());
+    assertEquals("U1", index.unitForLine(3));
+  }
+
+  @Test
+  void threeSectionRangeKeepsExactSlicesAndSegmentOrder() {
+    var input = CrossSectionFixture.input();
+    var index = CitationIndex.build(input);
+    var spans = assertInstanceOf(CitationIndex.Found.class, index.resolveLines(2, 8)).spans();
+    assertEquals(
+        List.of(
+            "Council approved\n",
+            "the bridge plan.\n",
+            "Page heading\n",
+            "and authorized staff.\nAfter",
+            "Page three\nCompletion note."),
+        spans.stream().map(CitationIndex.Span::text).toList());
+    var source = input.sources().getFirst();
+    assertEquals(
+        source.units().stream()
+            .flatMap(u -> u.segments().stream())
+            .filter(MeetingInput.Segment::selected)
+            .map(MeetingInput.Segment::id)
+            .toList(),
+        spans.stream().map(CitationIndex.Span::segmentId).toList());
+    assertEquals(8, spans.getFirst().start());
+    for (var span : spans) {
+      assertEquals(source.documentId(), span.documentId());
+      assertEquals(source.versionId(), span.versionId());
+      assertEquals(source.preparationId(), span.preparationId());
+      assertEquals(source.profileFingerprint(), span.profileFingerprint());
+      String text = index.selectedText(span.segmentId());
+      assertEquals(
+          text.substring(
+              text.offsetByCodePoints(0, span.start()), text.offsetByCodePoints(0, span.end())),
+          span.text());
+    }
+  }
+
+  @Test
+  void whitespaceAcrossSectionsIsStillBlank() {
+    var source = input(List.of(segment("\n", true))).sources().getFirst();
+    var units =
+        List.of(
+            new MeetingInput.Unit(0, "NATIVE", "", List.of(segment("\n", true)), List.of()),
+            new MeetingInput.Unit(1, "NATIVE", "", List.of(segment(" \n", true)), List.of()));
+    var meeting =
+        new MeetingInput(
+            UUID.randomUUID(),
+            "synthetic",
+            LocalDate.of(2026, 1, 15),
+            "Council",
+            List.of(
+                new MeetingInput.Source(
+                    source.documentId(),
+                    source.versionId(),
+                    source.artifactId(),
+                    source.sha256(),
+                    source.byteLength(),
+                    source.preparationId(),
+                    source.profileFingerprint(),
+                    source.sourceUrls(),
+                    units)),
+            List.of());
+    assertEquals(
+        "BLANK_RANGE",
+        assertInstanceOf(
+                CitationIndex.Invalid.class, CitationIndex.build(meeting).resolveLines(1, 2))
+            .code()
+            .name());
+  }
+
   private MeetingInput input(List<MeetingInput.Segment> segments) {
     var source =
         new MeetingInput.Source(
@@ -130,7 +215,7 @@ class CitationIndexTests {
     assertEquals("second document", b.text());
     assertFalse(a.documentId().equals(b.documentId()));
     assertEquals(
-        org.civictracker.analysis.domain.Problem.Code.RANGE_CROSSES_UNITS,
-        assertInstanceOf(CitationIndex.Invalid.class, index.resolveLines(1, 2)).code());
+        "RANGE_CROSSES_DOCUMENTS",
+        assertInstanceOf(CitationIndex.Invalid.class, index.resolveLines(1, 2)).code().name());
   }
 }

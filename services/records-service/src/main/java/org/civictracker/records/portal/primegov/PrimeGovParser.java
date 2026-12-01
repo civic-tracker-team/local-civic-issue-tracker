@@ -27,6 +27,9 @@ import tools.jackson.databind.ObjectMapper;
 /** Maps official source fields without guessing civic meaning or missing identities. */
 @Component
 public class PrimeGovParser {
+  public static final String DOCUMENT_LIST = "document-list";
+  public static final String ATTACHMENT_HISTORY = "attachment-history";
+
   /** Agenda items as acquisition records them; preparation must use the same rule. */
   public static final String ITEM_SELECTOR = ".meeting-item[data-itemid]";
 
@@ -96,7 +99,7 @@ public class PrimeGovParser {
         }
         documents.add(
             new Target(
-                "document-list",
+                DOCUMENT_LIST,
                 id,
                 url,
                 format,
@@ -172,7 +175,7 @@ public class PrimeGovParser {
       String key = item + "\n" + history;
       Target target =
           new Target(
-              "attachment-history",
+              ATTACHMENT_HISTORY,
               history,
               url,
               Format.PDF,

@@ -32,7 +32,8 @@ public record TrialArtifacts(
             "preflight.json")) files.put(name, Files.readAllBytes(folder.resolve(name)));
     var receipt = EvaluationJson.MAPPER.readTree(files.get("receipt.json"));
     if (!"SUCCESS".equals(receipt.path("state").asText())) reject("TRIAL_NOT_SUCCESSFUL");
-    if (!ModelContract.REVISION.equals(receipt.path("contractRevision").asText()))
+    String revision = receipt.path("contractRevision").asText();
+    if (!ModelContract.REVISION.equals(revision) && !"grounded-findings-3".equals(revision))
       reject("WRONG_CONTRACT_REVISION");
     for (var entry :
         Map.of(
@@ -70,7 +71,7 @@ public record TrialArtifacts(
     return new RevisionMetadata(
         origin,
         operationId,
-        ModelContract.REVISION,
+        required(receipt, "contractRevision").asText(),
         EvaluationJson.MAPPER.writeValueAsString(
             Map.of("revisionDetail", required(receipt, "contractRevisionDetail"))),
         ProfileFingerprint.of(receipt, preflight),

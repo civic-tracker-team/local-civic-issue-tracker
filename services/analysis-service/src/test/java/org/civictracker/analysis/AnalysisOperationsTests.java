@@ -77,11 +77,13 @@ class AnalysisOperationsTests {
     model.contentOverride = null;
     model.calls.set(0);
     RECORDS.unavailable = false;
+    RECORDS.missingPreparation = false;
   }
 
   @AfterEach
   void finish() {
     RECORDS.unavailable = false;
+    RECORDS.missingPreparation = false;
     model.contentOverride = null;
     for (UUID id : ids) {
       var status = operations.status(id);
@@ -312,8 +314,23 @@ class AnalysisOperationsTests {
     assertFalse(worker.processNext());
     operations.resume(c.id(), new Resume(failed.attemptId(), failed.workerId(), true, false));
     RECORDS.unavailable = false;
+    RECORDS.missingPreparation = false;
     worker.processNext();
     assertEquals(State.SUCCEEDED, operations.status(c.id()).state());
+  }
+
+  @Test
+  void missingFrozenPreparationFailsAsInputMismatchBeforeCallingTheModel() {
+    RECORDS.missingPreparation = true;
+    var command = accept();
+    assertTrue(worker.processNext());
+    var failed = operations.status(command.id());
+    assertEquals(State.FAILED, failed.state());
+    assertEquals("INPUT_MISMATCH", failed.errorCode());
+    assertNull(failed.revisionId());
+    assertNull(failed.blockedAttemptId());
+    assertEquals(0, model.calls.get());
+    assertFalse(worker.processNext());
   }
 
   @Test
