@@ -34,7 +34,7 @@ public class SearchQueries {
   private static final String MATCH =
       " FROM search.entry e, q WHERE e.build_id = ? AND e.kind = ? AND e.document @@ q.query";
   private static final String QUERY =
-      "WITH q AS (SELECT websearch_to_tsquery('english', ?) AS query)";
+      "WITH q AS (SELECT websearch_to_tsquery('search.english_unaccent', ?) AS query)";
 
   private final JdbcTemplate jdbc;
 
@@ -81,8 +81,9 @@ public class SearchQueries {
                   + " ORDER BY e.target_id, e.version_id, ts_rank(e.document, q.query, 1) DESC,"
                   + " e.part), page AS (SELECT * FROM best ORDER BY rank DESC,"
                   + " sort_date DESC NULLS LAST, label, target_id, version_id LIMIT ? OFFSET ?)"
-                  + " SELECT page.*, ts_headline('english', CASE WHEN page.body = '' THEN"
-                  + " page.context ELSE page.body END, q.query, ?) AS snippet FROM page, q"
+                  + " SELECT page.*, ts_headline('search.english_unaccent', CASE WHEN"
+                  + " page.body = '' THEN page.context ELSE page.body END, q.query, ?) AS snippet"
+                  + " FROM page, q"
                   + " ORDER BY page.rank DESC, page.sort_date DESC NULLS LAST, page.label,"
                   + " page.target_id, page.version_id",
               (rs, row) -> hit(rs),

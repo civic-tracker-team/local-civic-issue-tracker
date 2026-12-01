@@ -1,6 +1,6 @@
 # ADR-0052: Search a PostgreSQL full-text index built per publication
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Decider:** Michael Avila
 - **Related requirements:** FR-02, FR-36, FR-37, FR-43, FR-44, FR-45; NFR-13; V-02, V-23, V-29
@@ -14,7 +14,7 @@ Search must answer from published results while a run is in progress (NFR-13). U
 
 ## Decision
 
-- **Storage.** Search owns a `search` schema with migration and runtime roles (ADR-0007, ADR-0029). PostgreSQL full-text search uses the `english` configuration. A stored weighted `tsvector` per row ranks labels above context and context above body text.
+- **Storage.** Search owns a `search` schema with migration and runtime roles (ADR-0007, ADR-0029). PostgreSQL full-text search uses the `english` configuration, with accents removed first by the `unaccent` extension. Some meeting titles are in Spanish, and Release 1 testing showed that "reunion" did not find "Reunión Especial". A stored weighted `tsvector` per row ranks labels above context and context above body text.
 - **One index per publication.** A scheduled indexer polls the coordinator's current publication. For a new publication it reads only the meetings, exact analysis revisions and document versions in that manifest, then writes the whole index and moves the current pointer in one transaction. Older indexes are deleted. A failed or inconsistent read writes nothing, and the previous index keeps serving.
 - **What is indexed.**
   - Issues are named by their latest mention among the published revisions.
@@ -38,7 +38,7 @@ Search must answer from published results while a run is in progress (NFR-13). U
   - Membership is enforced once, at build time.
   - Restarts keep the index.
 - **Negative:**
-  - The search schema and roles add provisioning work.
+  - The search schema and roles add provisioning work. The bootstrap must also install `unaccent`, which needs a superuser and PostgreSQL's contrib modules.
   - Each new publication is reindexed in full, which suits Release 1 sizes but not a large archive.
   - Snippets come from PostgreSQL headlines, which can drop tag-like text.
   - Ranking uses `ts_rank` only, with no tuning against reviewed queries yet.
@@ -52,4 +52,4 @@ Search must answer from published results while a run is in progress (NFR-13). U
 
 ## AI assistance and provenance
 
-Claude assessed the T09 scope from the SPMP, SRS v2.0, ADR-0051 and the open T08 and T11 pull requests, and proposed these choices. On November 25, 2026, Michael chose PostgreSQL full-text search per publication, slim results, exposing the record title, and building on `main` against the documented owner contracts with test doubles. Claude implemented them and drafted this record. On November 29, 2026, Kazim noted on the pull request that the coordinator's source roles and preparation IDs (ADR-0054) would make the earlier fallback index text an abandoned run had sealed. He asked that retained-only and unpinned sources be searched by title only. On November 30, 2026, Michael asked Claude to make that change, and Claude revised this record to match. Its status remains Proposed, and no integration with the live coordinator, records or analysis services is claimed here.
+Claude assessed the T09 scope from the SPMP, SRS v2.0, ADR-0051 and the open T08 and T11 pull requests, and proposed these choices. On November 25, 2026, Michael chose PostgreSQL full-text search per publication, slim results, exposing the record title, and building on `main` against the documented owner contracts with test doubles. Claude implemented them and drafted this record. On November 29, 2026, Kazim noted on the pull request that the coordinator's source roles and preparation IDs (ADR-0054) would make the earlier fallback index text an abandoned run had sealed. He asked that retained-only and unpinned sources be searched by title only. On November 30, 2026, Michael asked Claude to make that change, and Claude revised this record to match. On November 30, 2026, Claude ran search from the pull request branch against a restored copy of Kazim's Release 1 export and found the accent problem. Michael then asked Claude to add accent-insensitive matching and accepted this decision. No integration with the live coordinator, records or analysis services is claimed here.

@@ -4,7 +4,7 @@ The search service finds issues, records and meetings in the current published c
 
 ## Configure database and owners
 
-Provision a `search` schema with separate migration and runtime roles. `infra/postgres/search-bootstrap.sql` takes the psql variables `migration_role`, `migration_password`, `runtime_role` and `runtime_password`. Flyway grants the runtime role access to the index tables and nothing else.
+Provision a `search` schema with separate migration and runtime roles. `infra/postgres/search-bootstrap.sql` takes the psql variables `migration_role`, `migration_password`, `runtime_role` and `runtime_password`. Flyway grants the runtime role access to the index tables and nothing else. The bootstrap also installs PostgreSQL's `unaccent` extension in the `search` schema, so run it as a database superuser on a server that has the contrib modules. The official `postgres` images include them.
 
 | Environment setting | Purpose |
 |---|---|
@@ -51,7 +51,7 @@ The whole index and the current-pointer move commit in one transaction, and olde
 | Records | The portal title of the pinned version | Agenda item, meeting title and each prepared page or agenda section. Each pinned version is one hit, so two pinned versions of a document give two hits with the same `id`. |
 | Meetings | The meeting title | Agenda item labels and the meeting's development descriptions |
 
-Every published meeting is searchable, including cancelled, skipped and empty ones. A record without any issue link stays searchable (FR-37). Text uses PostgreSQL's `english` configuration, so word forms such as "approve" and "approved" match. Labels rank above context, and context ranks above body text.
+Every published meeting is searchable, including cancelled, skipped and empty ones. A record without any issue link stays searchable (FR-37). Text uses an `english` configuration that ignores accents, so word forms such as "approve" and "approved" match, and "reunion" matches "Reunión". Labels rank above context, and context ranks above body text.
 
 ## Search route
 

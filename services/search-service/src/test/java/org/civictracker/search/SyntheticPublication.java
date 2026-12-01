@@ -45,6 +45,8 @@ final class SyntheticPublication {
   static final UUID V_HYDROLOGY = id("v-hydrology");
   static final UUID P3 = id("publication-3");
   static final UUID P4 = id("publication-4");
+  static final UUID P5 = id("publication-5");
+  static final UUID M5 = id("meeting-5");
   static final UUID TRAFFIC = id("doc-traffic");
   static final UUID V_TRAFFIC = id("v-traffic");
   static final UUID PARKING = id("issue-parking");
@@ -127,6 +129,15 @@ final class SyntheticPublication {
     meetings.set(1, manifestMeeting(M2, "2026-10-21", "City Council Regular Meeting", "ANALYZED",
         R2, List.of(input(MINUTES, V_MINUTES, "P-minutes"), retained(TRAFFIC, V_TRAFFIC))));
     stub.put("/internal/v1/publications/current", manifest(P4, meetings, "2026-10-31"));
+  }
+
+  /** Makes publication 5 current: publication 1 plus a skipped meeting with an accented title. */
+  void publishAccentedMeeting() {
+    publishFirst();
+    stub.put("/internal/v1/meetings/" + M5, meeting(M5, "Reunión Especial", List.of()));
+    var meetings = new ArrayList<>(firstMeetings());
+    meetings.add(manifestMeeting(M5, "2026-10-29", "Reunión Especial", "SKIPPED", null, List.of()));
+    stub.put("/internal/v1/publications/current", manifest(P5, meetings, "2026-10-31"));
   }
 
   private List<Map<String, Object>> firstMeetings() {

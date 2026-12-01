@@ -120,6 +120,20 @@ class SearchHttpTests {
   }
 
   @Test
+  void accentsDoNotAffectMatching() throws Exception {
+    fixture.publishAccentedMeeting();
+    assertEquals(Indexer.Outcome.BUILT, indexer.refresh());
+    for (var q : List.of("reunion especial", "Reunión", "REUNION")) {
+      var found = search(q, "meetings");
+      assertEquals(1, found.path("totals").path("meetings").asLong(), q);
+      assertEquals(M5.toString(), found.path("meetings").get(0).path("id").asString());
+    }
+    // An accented query also finds unaccented text.
+    var planning = search("plánning commissión", "meetings");
+    assertEquals(M3.toString(), planning.path("meetings").get(0).path("id").asString());
+  }
+
+  @Test
   void aMisrouted404IsAFailureNotAnEmptyCollection() throws Exception {
     OWNERS.fail("/internal/v1/publications/current", 404);
     assertEquals(Indexer.Outcome.FAILED, indexer.refresh());
