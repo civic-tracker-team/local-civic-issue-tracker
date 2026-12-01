@@ -31,7 +31,7 @@ export function Meeting() {
       </nav>
       <h1>{meeting.status === 'cancelled' ? 'Cancelled meeting' : meeting.title} · <span className="meeting-heading-date">{new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${meeting.date}T12:00:00Z`))}</span></h1>
       <p className="meeting-meta">San Bernardino City Council{meeting.time && ` · ${meeting.time}`} · {meeting.status === 'upcoming' ? 'Upcoming' : meeting.status === 'cancelled' ? 'Cancelled' : `${meeting.agenda?.length ?? meeting.items.length} agenda items covered here`}</p>
-      <div className="meeting-resources">{meeting.resources.map(r => r.recordId ? <Link key={r.label} to="/records/$recordId" params={{ recordId: r.recordId }} search={{ version: undefined }}>{r.label}<span>{r.note}</span></Link> : r.url ? <a key={r.label} href={r.url} rel="noopener noreferrer">{r.label}<span>{r.note}</span></a> : <span key={r.label} className="meeting-unavailable" aria-disabled="true">{r.label}<span>Unavailable in sample</span></span>)}</div>
+      <div className="meeting-resources">{meeting.resources.map(r => r.recordId ? <Link key={r.recordId} to="/records/$recordId" params={{ recordId: r.recordId }} search={{ version: undefined }}>{r.label}<span>{r.note}</span></Link> : r.url ? <a key={r.label} href={r.url} rel="noopener noreferrer">{r.label}<span>{r.note}</span></a> : <span key={r.label} className="meeting-unavailable" aria-disabled="true">{r.label}<span>Unavailable in sample</span></span>)}</div>
     </div>
     {meeting.summary && <section className="meeting-summary" aria-labelledby="meeting-summary"><h2 id="meeting-summary">In short</h2><p>{meeting.summary}</p></section>}
     {meeting.status === 'cancelled' && meeting.cancellationEvidence && <p className="meeting-meta">{meeting.cancellationEvidence}</p>}
@@ -41,7 +41,7 @@ export function Meeting() {
       {meeting.developments.map(d => <LiveDevelopment key={d.id} development={d} />)}
     </section>
     {meeting.agenda && meeting.agenda.length > 0 && <section aria-labelledby="meeting-agenda"><h2 id="meeting-agenda">On the agenda</h2><ul className="meeting-agenda">
-      {meeting.agenda.map(item => <li key={item.id}><span>{item.label}</span>{item.records.map(r => <Link key={r.id} className="tap-target" to="/records/$recordId" params={{ recordId: r.id }} search={{ version: undefined }}>{r.title}</Link>)}</li>)}
+      {meeting.agenda.map(item => <li key={item.id}><span>{item.label}</span>{item.records.map(r => <Link key={r.id} className="tap-target" to="/records/$recordId" params={{ recordId: r.id }} search={{ version: undefined }}>{r.analyzed ? r.title : `${r.title} (not analyzed)`}</Link>)}</li>)}
     </ul></section>}
     </> : <section aria-labelledby="meeting-items"><h2 id="meeting-items">Agenda items and outcomes</h2>
       {!meeting.items.length && <p className="meeting-meta">No item-level outcomes are available in this sample{meeting.status === 'upcoming' ? '; this meeting is upcoming' : ''}.</p>}

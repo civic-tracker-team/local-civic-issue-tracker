@@ -226,6 +226,7 @@ public final class PublishedCollection {
         meeting.title(),
         records.committeeId(),
         meeting.disposition(),
+        meeting.skipReason(),
         developments,
         meeting.sources().size(),
         records.videoUrl());
@@ -299,7 +300,12 @@ public final class PublishedCollection {
   private RecordRef recordRef(SourceRef ref) {
     var version = inputs.versions().get(ref);
     return new RecordRef(
-        ref.documentId(), ref.versionId(), title(version), recordType(version), version.originalUrl());
+        ref.documentId(),
+        ref.versionId(),
+        title(version),
+        recordType(version),
+        version.originalUrl(),
+        analyzed(ref));
   }
 
   private RecordVersionView recordVersion(SourceRef ref) {
@@ -311,10 +317,16 @@ public final class PublishedCollection {
         version.originalUrl(),
         version.publicationDate(),
         version.firstObservedAt(),
+        analyzed(ref),
         meetings.stream()
             .filter(m -> m.sources().contains(ref))
             .map(PublishedCollection::meetingRef)
             .toList());
+  }
+
+  /** Whether the manifest pins a preparation of this version, so analysis read it. */
+  private boolean analyzed(SourceRef ref) {
+    return inputs.manifest().preparations().containsKey(ref);
   }
 
   private static MeetingRef meetingRef(ManifestMeeting meeting) {

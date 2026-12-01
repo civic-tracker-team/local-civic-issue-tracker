@@ -22,8 +22,10 @@ import org.civictracker.analysis.domain.SavedFindings.Issue;
 
 /**
  * A synthetic three-meeting publication served by loopback owners. January and February are
- * analyzed and March was cancelled. Analysis also holds a second, unpublished January revision
- * whose issue must never appear, and Records holds a minutes version no manifest pins.
+ * analyzed and March was cancelled. January also keeps a retained-only presentation that analysis
+ * never read. Analysis holds a second, unpublished January revision whose issue must never appear,
+ * and Records holds a minutes version no manifest pins. Each analyzed version has one pinned
+ * preparation, which is the one its revisions cite.
  */
 final class SamplePublication {
   static UUID id(int n) {
@@ -43,6 +45,7 @@ final class SamplePublication {
   static final UUID ITEM_1 = id(40), ITEM_2 = id(41), ITEM_9 = id(42);
   static final UUID NAV = id(50), PALM = id(51), GHOST = id(52);
   static final UUID D1 = id(60), D2 = id(61), D3 = id(62), D4 = id(63), D_GHOST = id(64);
+  static final UUID SLIDES = id(70), SLIDES_V = id(71);
 
   static final String D1_TEXT = "Council approved the Navigation Center lease.";
   static final String D3_TEXT = "Council had approved Navigation Center funds in December.";
@@ -83,7 +86,7 @@ final class SamplePublication {
     revisions.clear();
     var janEntry =
         meeting(JAN, "J-1", JAN_15, "ANALYZED", R_JAN, source(AGENDA, AGENDA_V),
-            source(MINUTES, MINUTES_V1), source(STAFF, STAFF_V1));
+            source(MINUTES, MINUTES_V1), source(STAFF, STAFF_V1), retained(SLIDES, SLIDES_V));
     var febEntry =
         meeting(FEB, "F-1", FEB_3, "ANALYZED", R_FEB, source(AGENDA_FEB, AGENDA_FEB_V),
             source(STAFF, STAFF_V2));
@@ -100,7 +103,7 @@ final class SamplePublication {
         meetingRecords(JAN, "https://video.example/jan", null,
             List.of(item(ITEM_1, "item-1", "1. Navigation Center lease"),
                 item(ITEM_2, "item-2", "2. Palm Avenue repaving")),
-            Map.of(STAFF, ITEM_1)));
+            Map.of(STAFF, ITEM_1, SLIDES, ITEM_2)));
     records.put(
         "/internal/v1/meetings/" + FEB,
         meetingRecords(FEB, "javascript:alert(1)", null,
@@ -122,6 +125,8 @@ final class SamplePublication {
     document(STAFF, "attachment", JAN, "1. Navigation Center lease", STAFF_V1, STAFF_V2);
     version(STAFF_V1, STAFF, "Staff report", List.of());
     version(STAFF_V2, STAFF, "Staff report (revised)", List.of());
+    document(SLIDES, "attachment", JAN, "2. Palm Avenue repaving", SLIDES_V);
+    version(SLIDES_V, SLIDES, "Repaving presentation", List.of());
     document(AGENDA_FEB, "document-list", FEB, null, AGENDA_FEB_V);
     version(AGENDA_FEB_V, AGENDA_FEB, "Agenda", List.of(
         observation("https://portal.example/agenda-feb", true, "2026-01-30T00:00:00Z")));
@@ -137,10 +142,13 @@ final class SamplePublication {
   static SavedFindings janRevision(
       UUID revisionId, UUID issue, String issueName, UUID action, UUID proposal) {
     var minutes = span(MINUTES, MINUTES_V1, 2, 0, "Council approved the lease.\n", pdf(3, "3"));
+    // A cited range may cross a page break of one document (ADR-0056).
+    var nextPage = span(MINUTES, MINUTES_V1, 3, 0, "The vote was 5-2.\n", pdf(4, "4"));
     var agenda = span(AGENDA, AGENDA_V, 1, 0, "Repave Palm Avenue.\n", pdf(2, null));
     var d1 =
         new Development(action, FindingKind.ACTION, D1_TEXT, Status.RECORDED,
-            List.of(day(Role.OCCURRENCE, JAN_15), day(Role.MEETING, JAN_15)), List.of(minutes));
+            List.of(day(Role.OCCURRENCE, JAN_15), day(Role.MEETING, JAN_15)),
+            List.of(minutes, nextPage));
     var d2 =
         new Development(proposal, FindingKind.PROPOSAL, "Staff proposed repaving Palm Avenue.",
             Status.PROPOSED,
@@ -178,7 +186,7 @@ final class SamplePublication {
 
   static EvidenceSpan span(
       UUID document, UUID version, int unit, int segment, String text, Map<String, Object> at) {
-    return new EvidenceSpan(document, version, id(90), id(91 + unit * 10 + segment), 0,
+    return new EvidenceSpan(document, version, prep(version), id(91 + unit * 10 + segment), 0,
         text.codePointCount(0, text.length()), text, unit, segment, at);
   }
 
@@ -200,8 +208,24 @@ final class SamplePublication {
     return map;
   }
 
+  /** The one sealed preparation of a version that analysis read. */
+  static UUID prep(UUID version) {
+    return new UUID(0x7f, version.getLeastSignificantBits());
+  }
+
+  /** An ANALYSIS_INPUT source pinning the preparation its revisions cite. */
   static Map<String, Object> source(UUID document, UUID version) {
-    return map("documentId", document.toString(), "versionId", version.toString());
+    return source(document, version, "ANALYSIS_INPUT", prep(version));
+  }
+
+  /** A RETAINED_ONLY original, which analysis did not read. */
+  static Map<String, Object> retained(UUID document, UUID version) {
+    return source(document, version, "RETAINED_ONLY", null);
+  }
+
+  static Map<String, Object> source(UUID document, UUID version, String role, UUID preparation) {
+    return map("documentId", document.toString(), "versionId", version.toString(), "role", role,
+        "preparationId", preparation == null ? null : preparation.toString());
   }
 
   static Map<String, Object> range(String from, String to) {
@@ -214,7 +238,8 @@ final class SamplePublication {
       Map<String, Object>... sources) {
     return map("meetingId", id.toString(), "officialId", official, "date", date.toString(),
         "title", "City Council", "disposition", disposition,
-        "revisionId", revision == null ? null : revision.toString(), "sources", List.of(sources));
+        "revisionId", revision == null ? null : revision.toString(), "sources", List.of(sources),
+        "skipReason", null, "documentSelection", null);
   }
 
   @SafeVarargs

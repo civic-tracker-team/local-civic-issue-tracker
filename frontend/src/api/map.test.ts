@@ -5,7 +5,7 @@ import type { WireCollection, WireDate, WireDevelopment, WireIssuePage, WireMeet
 const day = (role: WireDate['role'], start: string): WireDate => ({ role, precision: 'DAY', start, end: null, approximate: false });
 const jan = { id: 'm-jan', date: '2026-01-15', title: 'City Council' };
 const passage = (versionId = 'v1', text = 'Council approved the lease.\n'): WirePassage => ({
-  record: { documentId: 'minutes', versionId, title: 'Minutes', recordType: 'Minutes', originalUrl: 'https://portal.example/minutes' },
+  record: { documentId: 'minutes', versionId, title: 'Minutes', recordType: 'Minutes', originalUrl: 'https://portal.example/minutes', analyzed: true },
   meeting: jan, location: { kind: 'pdf', page: 3, pageLabel: '3', itemId: null, itemLabel: null }, label: 'Minutes, page 3', text,
 });
 const development = (overrides: Partial<WireDevelopment> = {}): WireDevelopment => ({
@@ -14,7 +14,7 @@ const development = (overrides: Partial<WireDevelopment> = {}): WireDevelopment 
   issues: [{ issueId: 'nav', issueName: 'Navigation Center', basis: 'SOURCE_STATED', passages: [passage()] }], ...overrides,
 });
 const summary = (overrides: Partial<WireMeetingSummary> = {}): WireMeetingSummary => ({
-  id: 'm-jan', officialId: 'J-1', date: '2026-01-15', title: 'City Council', committeeId: 'council', disposition: 'ANALYZED', developmentCount: 1, recordCount: 2, videoUrl: null, ...overrides,
+  id: 'm-jan', officialId: 'J-1', date: '2026-01-15', title: 'City Council', committeeId: 'council', disposition: 'ANALYZED', skipReason: null, developmentCount: 1, recordCount: 2, videoUrl: null, ...overrides,
 });
 const meetingPage = (overrides: Partial<WireMeetingPage> = {}): WireMeetingPage => ({
   publicationId: 'p', meeting: summary(), cancellationEvidence: null, agendaItems: [], records: [], developments: [development()],
@@ -103,6 +103,15 @@ describe('meeting outcomes at meeting level (FR-38)', () => {
   it('states a cancelled or unanalyzed meeting plainly', () => {
     expect(map.outcomeStatement(meetingPage({ outcomes: { status: 'CANCELLED', developmentIds: [], minutesInCollection: false } }))).toBe('This meeting was cancelled.');
     expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } }))).toMatch(/not analyzed/);
+    expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED', skipReason: 'Duplicate listing' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } })))
+      .toBe('This meeting’s records were not analyzed, so its outcomes are unavailable here. Reason given: Duplicate listing');
+  });
+
+  it('marks retained-only originals that analysis did not read', () => {
+    const slides = { documentId: 'slides', versionId: 's1', title: 'Presentation', recordType: 'Attachment', originalUrl: null, analyzed: false };
+    const meeting = map.meetingPage(meetingPage({ records: [passage().record, slides], agendaItems: [{ id: 'i2', officialItemId: 'item-2', label: '2. Repaving', records: [slides] }] }));
+    expect(meeting.resources.map(r => r.note)).toEqual(['Minutes', 'Attachment · not analyzed']);
+    expect(meeting.agenda?.[0]?.records).toEqual([{ id: 'slides', title: 'Presentation', analyzed: false }]);
   });
 });
 
@@ -122,8 +131,8 @@ describe('records', () => {
   it('shows only the selected version’s passages and remembers the default version', () => {
     const page: WireRecordPage = {
       publicationId: 'p', documentId: 'minutes',
-      version: { versionId: 'v1', title: 'Minutes', recordType: 'Minutes', originalUrl: 'https://portal.example/minutes', publicationDate: '2026-01-20', firstObservedAt: '2026-01-21T08:00:00Z', meetings: [jan] },
-      versions: [{ versionId: 'v1', title: 'Minutes', recordType: 'Minutes', originalUrl: null, publicationDate: null, firstObservedAt: null, meetings: [jan] }, { versionId: 'v2', title: 'Minutes', recordType: 'Minutes', originalUrl: null, publicationDate: null, firstObservedAt: null, meetings: [jan] }],
+      version: { versionId: 'v1', title: 'Minutes', recordType: 'Minutes', originalUrl: 'https://portal.example/minutes', publicationDate: '2026-01-20', firstObservedAt: '2026-01-21T08:00:00Z', analyzed: true, meetings: [jan] },
+      versions: [{ versionId: 'v1', title: 'Minutes', recordType: 'Minutes', originalUrl: null, publicationDate: null, firstObservedAt: null, analyzed: true, meetings: [jan] }, { versionId: 'v2', title: 'Minutes', recordType: 'Minutes', originalUrl: null, publicationDate: null, firstObservedAt: null, analyzed: true, meetings: [jan] }],
       developments: [development({ passages: [passage('v1'), passage('v2', 'Other text')] })],
     };
     const { record, version } = map.recordPage(page, 'v2');
@@ -132,6 +141,8 @@ describe('records', () => {
     expect(version.passages.map(p => p.highlight)).toEqual(['Council approved the lease.\n']);
     expect(version.passages[0]).toMatchObject({ heading: 'Page 3', marker: '1', issueId: 'nav', basis: 'stated', page: 3 });
     expect(record.versions[1]?.passages).toEqual([]);
+    expect(record.analyzed).toBe(true);
+    expect(map.recordPage({ ...page, version: { ...page.version, analyzed: false }, developments: [] }, null).record.analyzed).toBe(false);
   });
 });
 

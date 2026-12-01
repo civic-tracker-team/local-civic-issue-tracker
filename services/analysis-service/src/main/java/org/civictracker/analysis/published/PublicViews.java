@@ -20,9 +20,17 @@ public final class PublicViews {
   public record DateView(
       String role, String precision, String start, String end, boolean approximate) {}
 
-  /** A pinned record version. {@code originalUrl} is an http(s) portal link or null (FR-07). */
+  /**
+   * A pinned record version. {@code originalUrl} is an http(s) portal link or null (FR-07). {@code
+   * analyzed} is false for a retained-only original, which analysis did not read.
+   */
   public record RecordRef(
-      UUID documentId, UUID versionId, String title, String recordType, String originalUrl) {}
+      UUID documentId,
+      UUID versionId,
+      String title,
+      String recordType,
+      String originalUrl,
+      boolean analyzed) {}
 
   public record MeetingRef(UUID id, LocalDate date, String title) {}
 
@@ -94,6 +102,7 @@ public final class PublicViews {
       String title,
       String committeeId,
       String disposition,
+      String skipReason,
       int developmentCount,
       int recordCount,
       String videoUrl) {}
@@ -130,6 +139,7 @@ public final class PublicViews {
       String originalUrl,
       String publicationDate,
       Instant firstObservedAt,
+      boolean analyzed,
       List<MeetingRef> meetings) {}
 
   /**

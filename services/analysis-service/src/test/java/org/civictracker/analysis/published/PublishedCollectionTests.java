@@ -48,7 +48,7 @@ class PublishedCollectionTests {
     assertEquals(List.of("Agenda", "Attachment", "Minutes"), view.recordTypes());
     assertEquals(3, view.meetingCount());
     assertEquals(Map.of("ANALYZED", 2, "CANCELLED", 1), view.dispositions());
-    assertEquals(4, view.recordCount());
+    assertEquals(5, view.recordCount(), "a retained-only original is a published record");
     assertEquals(2, view.issueCount());
   }
 
@@ -80,7 +80,10 @@ class PublishedCollectionTests {
     assertEquals("https://portal.example/agenda-feb", passage.record().originalUrl());
     var second = page.timeline().get(1);
     assertEquals("SOURCE_STATED", second.basis());
-    assertEquals("Minutes, page 3", second.development().passages().getFirst().label());
+    assertEquals(
+        List.of("Minutes, page 3", "Minutes, page 4"),
+        second.development().passages().stream().map(PassageView::label).toList(),
+        "a citation that crosses a page break shows each page");
     assertEquals(
         List.of(AGENDA_FEB, MINUTES),
         page.records().stream().map(RecordRef::documentId).toList());
@@ -151,6 +154,90 @@ class PublishedCollectionTests {
         "https://portal.example/agenda",
         agenda.version().originalUrl(),
         "the newest current-source observation supplies the portal link");
+  }
+
+  @Test
+  void retainedOnlyOriginalsAreReadableAndMarkedUnanalyzed() throws Exception {
+    var collection = current();
+    var slides = collection.record(SLIDES, null).orElseThrow();
+    assertFalse(slides.version().analyzed());
+    assertEquals(List.of(), slides.developments());
+    assertTrue(collection.record(STAFF, null).orElseThrow().version().analyzed());
+    var jan = collection.meeting(JAN).orElseThrow();
+    var listed =
+        jan.agendaItems().get(1).records().stream()
+            .collect(java.util.stream.Collectors.toMap(RecordRef::documentId, RecordRef::analyzed));
+    assertEquals(Map.of(SLIDES, false), listed);
+    assertTrue(
+        jan.records().stream()
+            .filter(r -> r.documentId().equals(MINUTES))
+            .allMatch(RecordRef::analyzed));
+  }
+
+  @Test
+  void citationOfARetainedOnlyVersionFails() throws Exception {
+    assertMismatch(
+        meeting(JAN, "J-1", JAN_15, "ANALYZED", R_JAN, source(AGENDA, AGENDA_V),
+            retained(MINUTES, MINUTES_V1), source(STAFF, STAFF_V1)));
+  }
+
+  @Test
+  void citationOfAnotherPreparationFails() throws Exception {
+    assertMismatch(
+        meeting(JAN, "J-1", JAN_15, "ANALYZED", R_JAN, source(AGENDA, AGENDA_V),
+            source(MINUTES, MINUTES_V1, "ANALYSIS_INPUT", id(98)), source(STAFF, STAFF_V1)));
+  }
+
+  void assertMismatch(Map<String, Object> janEntry) throws Exception {
+    coordinator.put(
+        "/internal/v1/publications/current",
+        manifest(PUB, List.of(range("2026-01-01", "2026-01-31")), janEntry));
+    var sources = sample.sources();
+    var manifest = sources.current().orElseThrow();
+    assertEquals(
+        "PUBLICATION_MISMATCH",
+        assertThrows(PublicReadProblem.class, () -> sources.collect(manifest)).code());
+  }
+
+  @Test
+  void manifestRoleAndPreparationMustAgree() throws Exception {
+    for (var bad :
+        List.of(
+            source(AGENDA, AGENDA_V, "ANALYSIS_INPUT", null),
+            source(AGENDA, AGENDA_V, "RETAINED_ONLY", prep(AGENDA_V)),
+            source(AGENDA, AGENDA_V, null, prep(AGENDA_V)))) {
+      coordinator.put(
+          "/internal/v1/publications/current",
+          manifest(PUB, List.of(range("2026-01-01", "2026-01-31")),
+              meeting(MAR, "M-1", MAR_5, "CANCELLED", null, bad)));
+      assertEquals(
+          "PUBLICATION_MISMATCH",
+          assertThrows(PublicReadProblem.class, () -> sample.sources().current()).code(),
+          bad.toString());
+    }
+    coordinator.put(
+        "/internal/v1/publications/current",
+        manifest(PUB, List.of(range("2026-01-01", "2026-03-31")),
+            meeting(JAN, "J-1", JAN_15, "ANALYZED", R_JAN, source(AGENDA, AGENDA_V)),
+            meeting(MAR, "M-1", MAR_5, "CANCELLED", null,
+                source(AGENDA, AGENDA_V, "ANALYSIS_INPUT", id(98)))));
+    assertThrows(
+        PublicReadProblem.class,
+        () -> sample.sources().current(),
+        "one version pinned to two preparations");
+  }
+
+  @Test
+  void skippedMeetingStatesItsReason() throws Exception {
+    var skipped = meeting(MAR, "M-1", MAR_5, "SKIPPED", null);
+    skipped.put("skipReason", "Duplicate of\u0007 the March 4 listing");
+    coordinator.put(
+        "/internal/v1/publications/current",
+        manifest(PUB, List.of(range("2026-03-01", "2026-03-31")), skipped));
+    var page = current().meeting(MAR).orElseThrow();
+    assertEquals("SKIPPED", page.meeting().disposition());
+    assertEquals("Duplicate of the March 4 listing", page.meeting().skipReason());
+    assertEquals("UNAVAILABLE", page.outcomes().status());
   }
 
   @Test

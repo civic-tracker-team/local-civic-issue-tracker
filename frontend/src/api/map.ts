@@ -142,7 +142,7 @@ export function meetingSummary(m: WireMeetingSummary): Meeting {
 export function outcomeStatement(page: WireMeetingPage): string {
   const { status, minutesInCollection } = page.outcomes;
   if (status === 'CANCELLED') return 'This meeting was cancelled.';
-  if (page.meeting.disposition === 'SKIPPED') return 'This meeting’s records were not analyzed, so its outcomes are unavailable here.';
+  if (page.meeting.disposition === 'SKIPPED') return `This meeting’s records were not analyzed, so its outcomes are unavailable here.${page.meeting.skipReason ? ` Reason given: ${page.meeting.skipReason}` : ''}`;
   if (page.meeting.disposition === 'NO_RETAINED_ORIGINALS') return 'No records were retained for this meeting, so its outcomes are unavailable here.';
   if (status === 'RECORDED') return '';
   return minutesInCollection
@@ -151,12 +151,12 @@ export function outcomeStatement(page: WireMeetingPage): string {
 }
 
 export function meetingPage(page: WireMeetingPage): Meeting {
-  const resources: MeetingResource[] = page.records.map(r => ({ label: r.title, note: r.recordType, recordId: r.documentId, url: null }));
+  const resources: MeetingResource[] = page.records.map(r => ({ label: r.title, note: r.analyzed ? r.recordType : `${r.recordType} · not analyzed`, recordId: r.documentId, url: null }));
   if (page.meeting.videoUrl) resources.push({ label: 'Meeting video', note: 'Official video', recordId: null, url: page.meeting.videoUrl });
   const outcomes = new Set(page.outcomes.developmentIds);
   return { ...meetingSummary(page.meeting), summary: outcomeStatement(page), resources, cancellationEvidence: page.cancellationEvidence,
     previousId: page.previous?.id ?? null, nextId: page.next?.id ?? null,
-    agenda: page.agendaItems.map(item => ({ id: item.id, label: item.label ?? item.officialItemId ?? 'Agenda item', records: item.records.map(r => ({ id: r.documentId, title: r.title })) })),
+    agenda: page.agendaItems.map(item => ({ id: item.id, label: item.label ?? item.officialItemId ?? 'Agenda item', records: item.records.map(r => ({ id: r.documentId, title: r.title, analyzed: r.analyzed })) })),
     developments: page.developments.map(d => ({ id: d.id, text: d.description, outcome: outcomes.has(d.id), status: KIND_STATUS[d.kind], tag: TAG[KIND_STATUS[d.kind]], date: temporal(d.displayDate, d.dates),
       evidence: d.passages.map((p, i) => evidence(p, `${d.id}-source-${i}`, 'stated')),
       issues: d.issues.map(l => ({ id: l.issueId, name: l.issueName, basis: basis(l.basis) })) })) };
@@ -213,7 +213,7 @@ export function recordPage(page: WireRecordPage, defaultVersionId: string | null
   const versions = page.versions.map((v, i) => i === selected ? version(v, i, page.developments, page.documentId) : version(v, i, [], page.documentId));
   const link = page.developments.flatMap(d => d.issues)[0];
   const meetings = page.version.meetings;
-  const record: CivicRecord = { id: page.documentId, title: page.version.title, kind: page.version.recordType, meetingIds: meetings.map(m => m.id),
+  const record: CivicRecord = { id: page.documentId, title: page.version.title, kind: page.version.recordType, analyzed: page.version.analyzed, meetingIds: meetings.map(m => m.id),
     sourceMeetingDate: meetings[0] ? dayLabel(meetings[0].date) : '', currentVersionId: defaultVersionId ?? page.version.versionId, pageCount: null, versions,
     issueId: link?.issueId ?? null, basis: link ? basis(link.basis) : null, excerpt: { before: '', highlight: '', after: '' } };
   return { record, version: versions[selected] ?? versions[0]! };
@@ -247,7 +247,7 @@ export function searchResults(query: SearchParameters, wire: WireSearch): Search
       basis: link ? (link.inferred ? 'inferred' as const : 'stated' as const) : null, excerpt: excerpt(h.snippet) };
   });
   const meetings = (wire.meetings ?? []).filter(h => inYear(h.date, query.year)).map(h => ({ ...meetingSummary({ id: h.id, officialId: h.details.officialId, date: h.date ?? '', title: h.label,
-    committeeId: h.details.committeeId, disposition: h.details.disposition, developmentCount: 0, recordCount: h.details.recordCount, videoUrl: null }), summary: h.snippet.map(f => f.text).join('') }));
+    committeeId: h.details.committeeId, disposition: h.details.disposition, skipReason: null, developmentCount: 0, recordCount: h.details.recordCount, videoUrl: null }), summary: h.snippet.map(f => f.text).join('') }));
   const filtered = query.year !== undefined;
   const total = (kind: 'issues' | 'records' | 'meetings', shown: number) => !query.in.includes(kind) ? 0 : filtered ? shown : wire.totals[kind] ?? 0;
   return { query, issues, records, meetings, totals: { issues: total('issues', issues.length), records: total('records', records.length), meetings: total('meetings', meetings.length) }, sampleSubset: filtered };

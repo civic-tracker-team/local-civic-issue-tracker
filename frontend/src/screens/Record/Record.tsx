@@ -61,7 +61,7 @@ export function Record() {
             {p.marker && p.issueId && <aside className={`record-connection ${p.basis === 'inferred' ? 'record-connection--inferred' : ''}`}><span className="record-marker">{p.marker}</span><span>Supports <Link to="/issues/$issueId" params={{ issueId: p.issueId }}>{p.issueName}</Link>: {p.supports}</span>{p.basis && <BasisTag basis={p.basis} />}</aside>}
           </section>
         </div>)}
-        {version.passages.length === 0 && <p>{isSample ? 'No extracted passages are available in this sample.' : 'No passage of this version is used as evidence. The record stays available here and in the original.'}</p>}
+        {version.passages.length === 0 && <p>{isSample ? 'No extracted passages are available in this sample.' : record.analyzed === false ? 'This record was kept as an original but wasn’t analyzed for this collection, so no developments come from it. It stays available here and in the original.' : 'No passage of this version is used as evidence. The record stays available here and in the original.'}</p>}
       </article>
     </> : <div className="record-version"><p>{requestedVersion ? 'This version is unavailable.' : isSample ? 'No extracted version is available in this sample.' : 'No published version is available.'}</p>{record.versions.length > 0 && <Link className="tap-target" to="/records/$recordId" params={{ recordId }} search={{ version: undefined }}>View current version</Link>}{!record.versions.length && <p>{record.excerpt.before}{record.excerpt.highlight}{record.excerpt.after}</p>}</div>}
   </section>;

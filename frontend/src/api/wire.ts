@@ -8,7 +8,7 @@ export type IsoDate = string;
 
 export interface WireRange { from: IsoDate; to: IsoDate }
 export interface WireDate { role: 'OCCURRENCE' | 'MEETING' | 'PUBLICATION' | 'PLANNED'; precision: 'DAY' | 'MONTH' | 'YEAR' | 'RANGE' | 'UNKNOWN'; start: string | null; end: string | null; approximate: boolean }
-export interface WireRecordRef { documentId: Uuid; versionId: Uuid; title: string; recordType: string; originalUrl: string | null }
+export interface WireRecordRef { documentId: Uuid; versionId: Uuid; title: string; recordType: string; originalUrl: string | null; analyzed: boolean }
 export interface WireMeetingRef { id: Uuid; date: IsoDate; title: string | null }
 export interface WireLocation { kind: 'pdf' | 'html'; page: number | null; pageLabel: string | null; itemId: string | null; itemLabel: string | null }
 export interface WirePassage { record: WireRecordRef; meeting: WireMeetingRef; location: WireLocation; label: string; text: string }
@@ -23,12 +23,12 @@ export interface WireIssueSummary { id: Uuid; name: string; developmentCount: nu
 export interface WireIssueList { publicationId: Uuid; issues: WireIssueSummary[] }
 export interface WireTimelineEntry { development: WireDevelopment; displayDate: WireDate; basis: WireBasis; linkPassages: WirePassage[] }
 export interface WireIssuePage { publicationId: Uuid; issue: WireIssueSummary; summary: string[]; timeline: WireTimelineEntry[]; records: WireRecordRef[] }
-export interface WireMeetingSummary { id: Uuid; officialId: string | null; date: IsoDate; title: string | null; committeeId: string | null; disposition: WireDisposition; developmentCount: number; recordCount: number; videoUrl: string | null }
+export interface WireMeetingSummary { id: Uuid; officialId: string | null; date: IsoDate; title: string | null; committeeId: string | null; disposition: WireDisposition; skipReason: string | null; developmentCount: number; recordCount: number; videoUrl: string | null }
 export interface WireMeetingList { publicationId: Uuid; meetings: WireMeetingSummary[] }
 export interface WireAgendaItem { id: Uuid; officialItemId: string | null; label: string | null; records: WireRecordRef[] }
 export interface WireOutcome { status: 'RECORDED' | 'UNAVAILABLE' | 'CANCELLED'; developmentIds: Uuid[]; minutesInCollection: boolean }
 export interface WireMeetingPage { publicationId: Uuid; meeting: WireMeetingSummary; cancellationEvidence: string | null; agendaItems: WireAgendaItem[]; records: WireRecordRef[]; developments: WireDevelopment[]; outcomes: WireOutcome; previous: WireMeetingRef | null; next: WireMeetingRef | null }
-export interface WireRecordVersion { versionId: Uuid; title: string; recordType: string; originalUrl: string | null; publicationDate: string | null; firstObservedAt: string | null; meetings: WireMeetingRef[] }
+export interface WireRecordVersion { versionId: Uuid; title: string; recordType: string; originalUrl: string | null; publicationDate: string | null; firstObservedAt: string | null; analyzed: boolean; meetings: WireMeetingRef[] }
 export interface WireRecordPage { publicationId: Uuid; documentId: Uuid; version: WireRecordVersion; versions: WireRecordVersion[]; developments: WireDevelopment[] }
 
 export interface WireFragment { text: string; match: boolean }

@@ -13,7 +13,10 @@ public final class PublishedInputs {
 
   public record SourceRef(UUID documentId, UUID versionId) {}
 
-  /** A manifest meeting. {@code revisionId} is set exactly when the disposition is ANALYZED. */
+  /**
+   * A manifest meeting. {@code revisionId} is set exactly when the disposition is ANALYZED. {@code
+   * skipReason} is the maintainer's stated reason for a SKIPPED meeting, or null.
+   */
   public record ManifestMeeting(
       UUID meetingId,
       String officialId,
@@ -21,17 +24,26 @@ public final class PublishedInputs {
       String title,
       String disposition,
       UUID revisionId,
-      List<SourceRef> sources) {
+      List<SourceRef> sources,
+      String skipReason) {
     public ManifestMeeting {
       sources = List.copyOf(sources);
     }
   }
 
+  /**
+   * A publication manifest. {@code preparations} maps each ANALYSIS_INPUT version to the one
+   * preparation analysis read; a RETAINED_ONLY version has no entry.
+   */
   public record Manifest(
-      UUID publicationId, List<PublicViews.Range> coverage, List<ManifestMeeting> meetings) {
+      UUID publicationId,
+      List<PublicViews.Range> coverage,
+      List<ManifestMeeting> meetings,
+      Map<SourceRef, UUID> preparations) {
     public Manifest {
       coverage = List.copyOf(coverage);
       meetings = List.copyOf(meetings);
+      preparations = Map.copyOf(preparations);
     }
   }
 

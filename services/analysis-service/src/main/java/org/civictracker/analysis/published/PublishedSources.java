@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -75,9 +76,17 @@ public final class PublishedSources {
       var spans = new ArrayList<SavedFindings.EvidenceSpan>();
       revision.developments().forEach(d -> spans.addAll(d.evidence()));
       revision.associations().forEach(a -> spans.addAll(a.evidence()));
-      for (var span : spans)
-        if (!refs.contains(new SourceRef(span.documentId(), span.versionId())))
+      for (var span : spans) {
+        var ref = new SourceRef(span.documentId(), span.versionId());
+        if (!refs.contains(ref))
           throw PublicReadProblem.mismatch("Revision cites a version outside the manifest");
+        // Analysis reads only ANALYSIS_INPUT sources, and exactly the pinned preparation of each.
+        var pinned = manifest.preparations().get(ref);
+        if (pinned == null)
+          throw PublicReadProblem.mismatch("Revision cites a version without a pinned preparation");
+        if (!pinned.equals(span.preparationId()))
+          throw PublicReadProblem.mismatch("Revision cites another preparation of a version");
+      }
     }
     var versions = new LinkedHashMap<SourceRef, Version>();
     for (var ref : refs) versions.put(ref, version(ref));
@@ -90,10 +99,25 @@ public final class PublishedSources {
       coverage.add(new PublicViews.Range(date(range, "from"), date(range, "to")));
     var meetings = new ArrayList<ManifestMeeting>();
     var seen = new HashSet<UUID>();
+    var preparations = new HashMap<SourceRef, UUID>();
     for (var meeting : node.path("meetings")) {
       var sources = new ArrayList<SourceRef>();
-      for (var source : meeting.path("sources"))
-        sources.add(new SourceRef(uuid(source, "documentId"), uuid(source, "versionId")));
+      for (var source : meeting.path("sources")) {
+        var ref = new SourceRef(uuid(source, "documentId"), uuid(source, "versionId"));
+        sources.add(ref);
+        var stated = source.path("preparationId");
+        var pinned =
+            stated.isMissingNode() || stated.isNull() ? null : uuid(source, "preparationId");
+        var role = text(source, "role");
+        if (!(("ANALYSIS_INPUT".equals(role) && pinned != null)
+            || ("RETAINED_ONLY".equals(role) && pinned == null)))
+          throw PublicReadProblem.mismatch("Manifest source role and preparation disagree");
+        if (pinned != null) {
+          var earlier = preparations.putIfAbsent(ref, pinned);
+          if (earlier != null && !earlier.equals(pinned))
+            throw PublicReadProblem.mismatch("Manifest pins two preparations for one version");
+        }
+      }
       var disposition = text(meeting, "disposition");
       var revision = optionalUuid(meeting, "revisionId");
       var id = uuid(meeting, "meetingId");
@@ -109,9 +133,10 @@ public final class PublishedSources {
               clean(text(meeting, "title")),
               disposition,
               revision,
-              sources));
+              sources,
+              clean(text(meeting, "skipReason"))));
     }
-    return new Manifest(uuid(node, "publicationId"), coverage, meetings);
+    return new Manifest(uuid(node, "publicationId"), coverage, meetings, preparations);
   }
 
   private MeetingRecords meetingRecords(UUID id) throws PublicReadProblem, InterruptedException {
