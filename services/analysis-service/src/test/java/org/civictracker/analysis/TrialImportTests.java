@@ -46,6 +46,7 @@ class TrialImportTests {
     UUID id = importer.importTrial(folder);
     assertEquals(id, importer.importTrial(folder));
     var saved = store.read(id);
+    assertEquals("grounded-findings-3", saved.contractRevision());
     assertEquals(
         org.civictracker.analysis.application.ProfileFingerprint.of(
             EvaluationJson.MAPPER.readTree(Files.readString(folder.resolve("receipt.json"))),

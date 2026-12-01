@@ -15,14 +15,14 @@ class PublishedSourcesTests {
   static final UUID B = UUID.randomUUID();
 
   @Test
-  void indexesTheCitedPreparationOrTheOnlySealedOne() {
-    assertEquals(A, PublishedSources.preparation(Set.of(A), Set.of(A, B)));
-    assertEquals(A, PublishedSources.preparation(Set.of(), Set.of(A)));
-    // Ambiguous or unsealed choices fall back to title-only search rather than guessing.
-    assertNull(PublishedSources.preparation(Set.of(), Set.of(A, B)));
-    assertNull(PublishedSources.preparation(Set.of(A, B), Set.of(A, B)));
-    assertNull(PublishedSources.preparation(Set.of(A), Set.of(B)));
-    assertNull(PublishedSources.preparation(Set.of(), Set.of()));
+  void anUnpinnedVersionIsSearchedByTitleOnlyAndMayNotBeCited() throws Exception {
+    // A sealed preparation in Records, such as one from an abandoned run, is never chosen.
+    assertNull(PublishedSources.preparation(null, Set.of(), Set.of(A)));
+    assertNull(PublishedSources.preparation(null, Set.of(), Set.of()));
+    var cited =
+        assertThrows(
+            OwnerUnavailable.class, () -> PublishedSources.preparation(null, Set.of(A), Set.of(A)));
+    assertEquals("PUBLICATION_MISMATCH", cited.code());
   }
 
   @Test
@@ -43,7 +43,9 @@ class PublishedSourcesTests {
 
   @Test
   void aManifestPinningTwoPreparationsForOneVersionIsRejected() {
-    var source = "{\"documentId\":\"" + A + "\",\"versionId\":\"" + B + "\",\"preparationId\":\"";
+    var source =
+        "{\"documentId\":\"" + A + "\",\"versionId\":\"" + B
+            + "\",\"role\":\"ANALYSIS_INPUT\",\"preparationId\":\"";
     var meetings = new StringBuilder();
     for (var preparation : new UUID[] {UUID.randomUUID(), UUID.randomUUID()}) {
       if (!meetings.isEmpty()) meetings.append(',');
@@ -56,6 +58,42 @@ class PublishedSourcesTests {
             "{\"publicationId\":\"" + B + "\",\"coverage\":[],\"meetings\":[" + meetings + "]}");
     var error = assertThrows(OwnerUnavailable.class, () -> PublishedSources.manifest(json));
     assertEquals("INVALID_MANIFEST", error.code());
+  }
+
+  @Test
+  void aSourceRoleMustAgreeWithItsPreparation() throws Exception {
+    var pin = ",\"preparationId\":\"" + UUID.randomUUID() + "\"";
+    assertEquals(
+        1, manifestWithSource("\"role\":\"ANALYSIS_INPUT\"" + pin).preparations().size());
+    assertEquals(
+        0,
+        manifestWithSource("\"role\":\"RETAINED_ONLY\",\"preparationId\":null")
+            .preparations()
+            .size());
+    for (var fields :
+        List.of(
+            "\"role\":\"ANALYSIS_INPUT\"",
+            "\"role\":\"ANALYSIS_INPUT\",\"preparationId\":null",
+            "\"role\":\"RETAINED_ONLY\"" + pin,
+            "\"role\":\"OTHER\"" + pin,
+            "\"preparationId\":\"" + UUID.randomUUID() + "\"")) {
+      var error = assertThrows(OwnerUnavailable.class, () -> manifestWithSource(fields), fields);
+      assertEquals("INVALID_MANIFEST", error.code(), fields);
+    }
+    var malformed =
+        assertThrows(
+            OwnerUnavailable.class,
+            () -> manifestWithSource("\"role\":\"RETAINED_ONLY\",\"preparationId\":\"x\""));
+    assertEquals("OWNER_INVALID_RESPONSE", malformed.code());
+  }
+
+  private static Published.Manifest manifestWithSource(String fields) throws OwnerUnavailable {
+    var json =
+        OwnerHttp.JSON.readTree(
+            "{\"publicationId\":\"" + B + "\",\"coverage\":[],\"meetings\":[{\"meetingId\":\""
+                + A + "\",\"date\":\"2026-10-07\",\"disposition\":\"SKIPPED\",\"sources\":"
+                + "[{\"documentId\":\"" + A + "\",\"versionId\":\"" + B + "\"," + fields + "}]}]}");
+    return PublishedSources.manifest(json);
   }
 
   @Test

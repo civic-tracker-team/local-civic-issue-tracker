@@ -55,5 +55,9 @@ Records name the requirements version they use. Later records can refine an earl
 | ADR-0048 | Save meeting analysis revisions through a durable analyze operation | 2026-11-22 |
 | ADR-0049 | Continue issues across meetings through prior-issue context, without merge or split | 2026-11-22 |
 | ADR-0050 | Assemble agenda items, record lists and unavailable outcomes in the T10 routes | 2026-11-25 |
+| ADR-0051 | Drive bounded runs with a reconciling coordinator | 2026-11-24 |
 | ADR-0052 | Search a PostgreSQL full-text index built per publication | 2026-11-25 |
 | ADR-0053 | Serve public pages from analysis, pinned to one publication | 2026-11-27 |
+| ADR-0054 | Select analysis documents before preparation | 2026-11-24 |
+| ADR-0055 | Send ambiguous PDF pages to full-page OCR by profile setting | 2026-11-29 |
+| ADR-0056 | Accept evidence ranges that cross sections of one document | 2026-11-29 |

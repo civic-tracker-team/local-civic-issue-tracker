@@ -30,6 +30,68 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class FindingsStoreTests {
   @Autowired FindingsStore store;
   @Autowired JdbcTemplate jdbc;
+
+  @Test
+  void crossSectionCitationKeepsEachSpansPositionAndLocator() {
+    var input = CrossSectionFixture.input();
+    var accepted =
+        assertInstanceOf(
+            org.civictracker.analysis.model.Interpretation.Interpreted.class,
+            org.civictracker.analysis.model.ModelContract.interpret(
+                CrossSectionFixture.reply(),
+                org.civictracker.analysis.domain.CitationIndex.build(input),
+                input));
+    assertTrue(accepted.accepted());
+    var hash = "a".repeat(64);
+    var metadata =
+        new RevisionMetadata(
+            Origin.IMPORTED,
+            null,
+            org.civictracker.analysis.model.ModelContract.REVISION,
+            "{}",
+            hash,
+            hash,
+            hash,
+            hash,
+            hash,
+            12,
+            "synthetic/" + UUID.randomUUID());
+    var revision =
+        store.save(
+            input,
+            accepted.candidates(),
+            PriorContext.Snapshot.empty(),
+            metadata,
+            org.civictracker.analysis.application.DevelopmentKinds.from(accepted));
+    var saved = store.read(revision);
+    var spans = saved.developments().getFirst().evidence();
+    assertEquals(
+        List.of(3, 3, 8, 8), spans.stream().map(SavedFindings.EvidenceSpan::unitOrdinal).toList());
+    assertEquals(
+        List.of(0, 1, 0, 1),
+        spans.stream().map(SavedFindings.EvidenceSpan::segmentOrdinal).toList());
+    assertEquals(saved.associations().getFirst().evidence(), spans);
+    for (int n = 0; n < spans.size(); n++) {
+      var actual = spans.get(n);
+      var expected = accepted.candidates().evidence().get(n).source();
+      var source = input.sources().getFirst();
+      var segment =
+          source.units().stream()
+              .flatMap(u -> u.segments().stream())
+              .filter(s -> s.id().equals(expected.segmentId()))
+              .findFirst()
+              .orElseThrow();
+      assertEquals(expected.documentId(), actual.documentId());
+      assertEquals(expected.versionId(), actual.versionId());
+      assertEquals(expected.preparationId(), actual.preparationId());
+      assertEquals(expected.segmentId(), actual.segmentId());
+      assertEquals(expected.start(), actual.start());
+      assertEquals(expected.end(), actual.end());
+      assertEquals(expected.text(), actual.text());
+      assertEquals(segment.locator(), actual.locator());
+    }
+  }
+
   @Autowired Environment environment;
 
   @Test
@@ -208,8 +270,18 @@ class FindingsStoreTests {
     var f = new Fixture();
     Map<String, Object> pdf =
         Map.of(
-            "kind", "pdf", "page", 3, "pageLabel", "iii", "width", 612.0, "height", 792.0,
-            "polygon", List.of(72.0, 90.5, 540.0, 90.5, 540.0, 130.0, 72.0, 130.0));
+            "kind",
+            "pdf",
+            "page",
+            3,
+            "pageLabel",
+            "iii",
+            "width",
+            612.0,
+            "height",
+            792.0,
+            "polygon",
+            List.of(72.0, 90.5, 540.0, 90.5, 540.0, 130.0, 72.0, 130.0));
     Map<String, Object> html =
         Map.of("kind", "html", "itemId", "item-9", "sectionId", "section-2", "path", "/div[2]/p");
     String first = "Council approved\n", second = "the lighting contract.";
@@ -252,8 +324,7 @@ class FindingsStoreTests {
                     candidates.developments().getFirst(),
                     org.civictracker.analysis.domain.FindingKind.ACTION)));
     var saved =
-        store.read(
-            store.save(input, candidates, PriorContext.Snapshot.empty(), f.metadata, kinds));
+        store.read(store.save(input, candidates, PriorContext.Snapshot.empty(), f.metadata, kinds));
 
     var views = new FindingViews(List.of(saved));
 

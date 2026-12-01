@@ -7,6 +7,7 @@ public record Problem(Code code, String at) {
     LINE_OUT_OF_RANGE,
     REVERSED_RANGE,
     RANGE_CROSSES_UNITS,
+    RANGE_CROSSES_DOCUMENTS,
     BLANK_RANGE,
     MISSING_EVIDENCE,
     DUPLICATE_ID,

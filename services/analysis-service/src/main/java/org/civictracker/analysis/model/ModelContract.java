@@ -17,8 +17,8 @@ import tools.jackson.databind.JsonNode;
 
 /** One versioned wire format and complete, source-addressable input. */
 public final class ModelContract {
-  public static final String REVISION = "grounded-findings-3";
-  public static final String REVISION_DETAIL = "unit-6c-synthetic-wording";
+  public static final String REVISION = "grounded-findings-4";
+  public static final String REVISION_DETAIL = "same-document-cross-section-ranges";
 
   private ModelContract() {}
 

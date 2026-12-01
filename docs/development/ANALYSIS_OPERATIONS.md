@@ -28,6 +28,7 @@ Records credentials need access to operation receipts and prepared-content reads
 | `ANALYSIS_RECORDS_BASE_URL` | Records origin, without a route prefix |
 | `ANALYSIS_RECORDS_USER`, `ANALYSIS_RECORDS_PASSWORD` | Records processing identity |
 | `ANALYSIS_RECORDS_TIMEOUT_SECONDS` | Positive request timeout |
+| `ANALYSIS_RECORDS_CONTENT_PAGE_SIZE` | Prepared-content units per page; defaults to 20 |
 | `ANALYSIS_MODEL_BASE_URL` | Model-runtime origin |
 | `ANALYSIS_MODEL_PATH` | Model file available to analysis and matching the runtime's reported path |
 | `ANALYSIS_MODEL_SHA256` | Pinned model-file SHA-256 |
@@ -37,7 +38,9 @@ Records credentials need access to operation receipts and prepared-content reads
 | `ANALYSIS_MODEL_OUTPUT_TOKENS` | Output reservation; defaults to 8192 |
 | `ANALYSIS_MODEL_SEED` | Sampling seed; defaults to 1 |
 
-`analysis.records.page-size` defaults to 100. Model preflight verifies the local file hash, runtime identity and available context before completion is sent. The [model evaluation guide](MODEL_EVALUATION.md) describes runtime setup and admission requirements.
+`analysis.records.page-size` defaults to 100 for meeting, original and preparation lists. `analysis.records.content-page-size` defaults to 20 for content reads, matching Records' default unit limit. Its environment override is `ANALYSIS_RECORDS_CONTENT_PAGE_SIZE`. Configure it only when the corresponding Records limit permits the value. The evaluation command also accepts optional `contentPageSize`, defaulting to 20.
+
+Model preflight verifies the local file hash, runtime identity and available context before completion is sent. The [model evaluation guide](MODEL_EVALUATION.md) describes runtime setup and admission requirements.
 
 The R1 sampling defaults are temperature 0.7, top-p 0.8, top-k 20, min-p 0, presence penalty 1.5 and repeat penalty 1.0. Their override settings are `ANALYSIS_MODEL_TEMPERATURE`, `ANALYSIS_MODEL_TOP_P`, `ANALYSIS_MODEL_TOP_K`, `ANALYSIS_MODEL_MIN_P`, `ANALYSIS_MODEL_PRESENCE_PENALTY` and `ANALYSIS_MODEL_REPEAT_PENALTY`. This profile is not a model-quality approval.
 
@@ -66,7 +69,7 @@ No identities are granted by default. Before each POST, fetch `GET /internal/v1/
 | GET `/internal/v1/issues/{id}` | The same `IssueHistory` returned by `FindingsStore.issueHistory` |
 | GET `/internal/v1/csrf` | CSRF header name and token |
 
-The command's `selection` contains `discoveryId`, `acquisitionId`, `preparationOperationId`, `meetingId`, `officialId`, `meetingDate`, `title` and `inputs`. Every input pin contains `acquisitionItemId`, `documentId`, `versionId`, `artifactId`, `sha256`, `byteLength`, `preparationId` and `profileFingerprint`. Take these values from successful [Records receipts](RECORDS_ACQUISITION.md) and [preparation results](RECORDS_PREPARATION.md). Analysis verifies complete pinned coverage before inference.
+The command's `selection` contains `discoveryId`, `acquisitionId`, `preparationOperationId`, `meetingId`, `officialId`, `meetingDate`, `title` and `inputs`. Every input pin contains `acquisitionItemId`, `documentId`, `versionId`, `artifactId`, `sha256`, `byteLength`, `preparationId` and `profileFingerprint`. Take these values from successful [Records receipts](RECORDS_ACQUISITION.md) and [preparation results](RECORDS_PREPARATION.md). Analysis verifies every pin's membership and identity in the acquisition, and requires the pins to cover the preparation operation's frozen input list completely. The acquisition can contain additional, unprepared originals. Mismatched receipts, content coverage or pin identities fail with `INPUT_MISMATCH` before inference.
 
 `priorRevisionIds` explicitly selects earlier saved revisions. It is an empty list for the first meeting. Unknown, duplicate, same-day and later revisions return 400 without creating an operation. Analysis builds the model-facing prior labels itself; the command does not supply `priorIssues`.
 
@@ -84,7 +87,8 @@ Prior links reuse saved issue UUIDs. Unlinked mentions create new issues. Equal-
 | `INVALID_OUTPUT`, `CAPACITY_REJECTED`, `RUNTIME_FAILED` | `FAILED`, no findings and the slot released |
 | Deterministic save rejection | `FAILED` with its fixed reason, such as `CONFLICTING_LINK_BASIS`, `EVIDENCE_SOURCE_MISMATCH`, `ATTEMPT_INPUT_CHANGED`, `ARTIFACT_HASH_MISMATCH` or `FINDING_KIND_MAPPING_MISMATCH` |
 | Other post-success save failure | `FAILED` with `SAVE_FAILED` |
-| Records input or client configuration cannot be read | `FAILED` with `INPUT_READ_FAILED` |
+| Pinned input disagrees with frozen Records receipts or content | `FAILED` with `INPUT_MISMATCH`; no findings and the slot released |
+| Records transport or client configuration cannot be read | `FAILED` with `INPUT_READ_FAILED` |
 | Uncertain or unreconciled execution | `RUNNING`, a blocked attempt and the slot retained |
 
 There is no automatic retry or takeover. Restarting the service does not prove that earlier work stopped. A foreign worker's running attempt remains blocked.
@@ -105,7 +109,7 @@ The developer command starts the database context without an HTTP server:
 java -jar services/analysis-service/target/analysis-service-0.1.0-SNAPSHOT.jar import-trial TRIAL_DIR
 ```
 
-It requires a `SUCCESS` receipt at `grounded-findings-3`. It checks input, model-input and candidate hashes, then reinterprets the raw reply and requires exact candidate equality. It retains `receipt.json`, `input.json`, `model-input.txt`, `candidates.json`, `attempt.json` and `preflight.json` under `imports/<input-sha256>-<candidates-sha256>/`. Only then does it save an `IMPORTED` revision and print its UUID. Repeating the same input and candidate artifacts returns that revision. The lookup, lock and storage key all use both hashes, keeping different meetings separate even when both have empty findings. The import command forces the worker off, including when service configuration enables it.
+It requires a `SUCCESS` receipt at `grounded-findings-3` or `grounded-findings-4`. The saved revision keeps the receipt's contract revision. Revision 4 accepts ranges across sections of one document, preserving each span's position and locator; cross-document ranges remain invalid. It checks input, model-input and candidate hashes, then reinterprets the raw reply and requires exact candidate equality. It retains `receipt.json`, `input.json`, `model-input.txt`, `candidates.json`, `attempt.json` and `preflight.json` under `imports/<input-sha256>-<candidates-sha256>/`. Only then does it save an `IMPORTED` revision and print its UUID. Repeating the same input and candidate artifacts returns that revision. The lookup, lock and storage key all use both hashes, keeping different meetings separate even when both have empty findings. The import command forces the worker off, including when service configuration enables it.
 
 Standalone imports require empty prior context because a trial alone has no saved label-to-UUID mapping. Use the operation with `priorRevisionIds` for issue continuity. The existing `evaluate CONFIG OUTPUT ADMISSION` command remains a fallback for producing trials; its output directory must be new. Importing does not start inference or publish anything.
 

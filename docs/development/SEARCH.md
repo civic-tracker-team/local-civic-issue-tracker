@@ -4,7 +4,7 @@ The search service finds issues, records and meetings in the current published c
 
 ## Configure database and owners
 
-Provision a `search` schema with separate migration and runtime roles. `infra/postgres/search-bootstrap.sql` takes the psql variables `migration_role`, `migration_password`, `runtime_role` and `runtime_password`. Flyway grants the runtime role access to the index tables and nothing else.
+Provision a `search` schema with separate migration and runtime roles. `infra/postgres/search-bootstrap.sql` takes the psql variables `migration_role`, `migration_password`, `runtime_role` and `runtime_password`. Flyway grants the runtime role access to the index tables and nothing else. The bootstrap also installs PostgreSQL's `unaccent` extension in the `search` schema, so run it as a database superuser on a server that has the contrib modules. The official `postgres` images include them.
 
 | Environment setting | Purpose |
 |---|---|
@@ -31,17 +31,15 @@ Each poll reads `GET /internal/v1/publications/current` from the coordinator. A 
 
 Records and analysis do not check publication membership in Release 1 (ADR-0051), so this restriction is the only membership boundary. Search never reads `/issues/{id}`, document current pointers or unpinned versions. A revision that does not match its manifest meeting fails the build, and so does one that cites a version outside the manifest.
 
-A record's indexed text comes from the preparation that the manifest pins for that version in its source entry's optional `preparationId`. That preparation must be sealed and must match anything the revisions cite, or the build fails. A manifest that pins two preparations for one version is rejected.
+Each manifest source entry has a `role`. A record's indexed text comes only from the preparation the manifest pins:
+- **`ANALYSIS_INPUT`** sources name a `preparationId`. Search indexes exactly that preparation. It must be sealed and must match anything the revisions cite, or the build fails.
+- **`RETAINED_ONLY`** sources have a null `preparationId`. Search indexes them by title, agenda item and meeting only, even when Records holds a sealed preparation of that version, for example from an abandoned run. Revisions may not cite them.
 
-Until the coordinator states `preparationId`, search falls back to the preparation the publication's revisions cite. If no revision cites the version and it has exactly one sealed preparation, that one is used. Otherwise, or when the preparation has no text, the record is indexed by its title, agenda item and meeting only. Responses report how many records were indexed this way.
+A source whose role and preparation disagree, or a manifest that pins two preparations for one version, is rejected. A pinned preparation with no text is also indexed by title only. Responses report how many records were indexed by title only.
 
 Content is read page by page until Records reports no next page. The unit count must stay the same on every page.
 
-Two values can come from Records at build time rather than from the manifest:
-- **The fallback preparation, when the manifest pins none.** If a later, unpublished run seals the only preparation of an uncited version, a rebuild indexes that text under the published record. A newer preparation can also make an uncited record title-only.
-- **The record title.** It comes from the version's latest observation, which may belong to an unpublished run. For listed records it also sets the record type.
-
-Once the coordinator puts the preparation ID in the manifest's source entries, a proposed follow-up to ADR-0051, the first gap closes with no change to search.
+**The record title is read from Records at build time, not from the manifest.** It comes from the version's latest observation, which may belong to an unpublished run. For listed records it also sets the record type.
 
 The whole index and the current-pointer move commit in one transaction, and older indexes are then deleted. If an owner read fails or returns inconsistent data, nothing is written. Searches keep using the previous collection, and the next poll tries again. Failures are logged with a stable code such as `OWNER_UNAVAILABLE` or `PUBLICATION_MISMATCH`.
 
@@ -53,7 +51,7 @@ The whole index and the current-pointer move commit in one transaction, and olde
 | Records | The portal title of the pinned version | Agenda item, meeting title and each prepared page or agenda section. Each pinned version is one hit, so two pinned versions of a document give two hits with the same `id`. |
 | Meetings | The meeting title | Agenda item labels and the meeting's development descriptions |
 
-Every published meeting is searchable, including cancelled, skipped and empty ones. A record without any issue link stays searchable (FR-37). Text uses PostgreSQL's `english` configuration, so word forms such as "approve" and "approved" match. Labels rank above context, and context ranks above body text.
+Every published meeting is searchable, including cancelled, skipped and empty ones. A record without any issue link stays searchable (FR-37). Text uses an `english` configuration that ignores accents, so word forms such as "approve" and "approved" match, and "reunion" matches "Reunión". Labels rank above context, and context ranks above body text.
 
 ## Search route
 
@@ -61,7 +59,7 @@ Every published meeting is searchable, including cancelled, skipped and empty on
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Required, 1 to 200 characters. Words must all match. Quoted phrases, `or` and `-word` follow PostgreSQL `websearch_to_tsquery`. |
+| `q` | Required, 1 to 200 characters. Words must all match. Quoted phrases, `or` and `-word` follow PostgreSQL `websearch_to_tsquery`. In a record, the words must match its title, agenda item and meeting, together with one page or agenda section. `-word` excludes a record that contains the word anywhere. |
 | `types` | `issues`, `records`, `meetings`, comma-separated or repeated. All three when omitted. |
 | `limit` | Results per selected type, 1 to 50, default 10 |
 | `offset` | Results to skip in each selected type, 0 to 1000, default 0 |

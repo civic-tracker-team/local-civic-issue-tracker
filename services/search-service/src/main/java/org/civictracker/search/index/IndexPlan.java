@@ -81,8 +81,10 @@ public final class IndexPlan {
       var label = blank(version.title()) ? "Untitled record" : version.title();
       var itemLabel = version.itemLabels().get(first.meetingId());
       var context = join(itemLabel, first.title());
-      var units = collection.content().get(ref);
-      if (units == null) untexted++;
+      var units = collection.content().getOrDefault(ref, List.of());
+      // A pinned preparation without selected text indexes only the title row, like no text.
+      var textSearched = !units.isEmpty();
+      if (!textSearched) untexted++;
       var details = new LinkedHashMap<String, Object>();
       details.put("documentId", ref.documentId());
       details.put("meetingId", first.meetingId());
@@ -91,27 +93,25 @@ public final class IndexPlan {
       details.put("meetingTitle", first.title());
       details.put("recordType", type);
       details.put("itemLabel", itemLabel);
-      details.put("textSearched", units != null);
+      details.put("textSearched", textSearched);
       details.put("issues", linkedIssues(ref, collection));
       entries.add(
           new Entry(
               Kind.RECORD, ref.documentId(), ref.versionId(), 0, label, context, "", null,
               details, first.date()));
-      if (units != null) {
-        for (var unit : units) {
-          entries.add(
-              new Entry(
-                  Kind.RECORD,
-                  ref.documentId(),
-                  ref.versionId(),
-                  unit.ordinal() + 1,
-                  label,
-                  context,
-                  unit.text(),
-                  unit.location(),
-                  details,
-                  first.date()));
-        }
+      for (var unit : units) {
+        entries.add(
+            new Entry(
+                Kind.RECORD,
+                ref.documentId(),
+                ref.versionId(),
+                unit.ordinal() + 1,
+                label,
+                context,
+                unit.text(),
+                unit.location(),
+                details,
+                first.date()));
       }
     }
     entries.addAll(issues(collection));
@@ -166,6 +166,7 @@ public final class IndexPlan {
     var dates = new LinkedHashMap<UUID, List<LocalDate>>();
     var meetingIds = new LinkedHashMap<UUID, Set<UUID>>();
     var descriptions = new LinkedHashMap<UUID, Set<String>>();
+    var developments = new LinkedHashMap<UUID, Set<UUID>>();
     var bases = new LinkedHashMap<UUID, Set<String>>();
     for (Revision revision : ordered) {
       for (var mention : revision.issues()) {
@@ -183,6 +184,9 @@ public final class IndexPlan {
         if (description != null) {
           descriptions.computeIfAbsent(association.issueId(), i -> new LinkedHashSet<>())
               .add(description);
+          // Count developments by identity: repeated wording is still a separate development.
+          developments.computeIfAbsent(association.issueId(), i -> new LinkedHashSet<>())
+              .add(association.developmentId());
         }
         bases.computeIfAbsent(association.issueId(), i -> new LinkedHashSet<>())
             .add(association.basis());
@@ -201,7 +205,7 @@ public final class IndexPlan {
       details.put("latestDate", issueDates.getLast().toString());
       details.put("meetingCount", meetingIds.get(issue.getKey()).size());
       details.put(
-          "developmentCount", descriptions.getOrDefault(issue.getKey(), Set.of()).size());
+          "developmentCount", developments.getOrDefault(issue.getKey(), Set.of()).size());
       // FR-45: an issue whose every development link was inferred may be wrongly connected.
       details.put("inferredOnly", !linked.isEmpty() && !linked.contains(STATED));
       entries.add(

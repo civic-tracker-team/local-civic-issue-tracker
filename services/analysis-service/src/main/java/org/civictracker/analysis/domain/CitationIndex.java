@@ -164,8 +164,8 @@ public final class CitationIndex {
     if (last < first) return new Invalid(Problem.Code.REVERSED_RANGE);
     long start = (long) first - firstGlobalLine, end = (long) last - firstGlobalLine;
     if (start < 0 || end >= lineCount()) return new Invalid(Problem.Code.LINE_OUT_OF_RANGE);
-    if (!unitForLine(first).equals(unitForLine(last)))
-      return new Invalid(Problem.Code.RANGE_CROSSES_UNITS);
+    if (!documentForLine(first).equals(documentForLine(last)))
+      return new Invalid(Problem.Code.RANGE_CROSSES_DOCUMENTS);
     var result = new ArrayList<Span>();
     for (var binding : snapshot.lines().subList((int) start, (int) end + 1)) {
       var next = binding.source();
@@ -189,6 +189,15 @@ public final class CitationIndex {
     if (result.stream().allMatch(s -> isBlank(s.text())))
       return new Invalid(Problem.Code.BLANK_RANGE);
     return new Found(result);
+  }
+
+  private String documentForLine(int line) {
+    String reference = unitForLine(line);
+    return units().stream()
+        .filter(unit -> unit.unit().equals(reference))
+        .findFirst()
+        .orElseThrow()
+        .document();
   }
 
   public static boolean isBlank(String text) {

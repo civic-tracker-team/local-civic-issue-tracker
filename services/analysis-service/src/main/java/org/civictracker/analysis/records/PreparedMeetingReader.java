@@ -40,12 +40,19 @@ public final class PreparedMeetingReader {
   }
 
   private final JsonHttp http;
-  private final int pageSize;
+  private final int listPageSize;
+  private final int contentPageSize;
 
   public PreparedMeetingReader(JsonHttp http, int pageSize) {
-    if (pageSize < 1) throw new IllegalArgumentException("Positive page size required");
+    this(http, pageSize, pageSize);
+  }
+
+  public PreparedMeetingReader(JsonHttp http, int listPageSize, int contentPageSize) {
+    if (listPageSize < 1 || contentPageSize < 1)
+      throw new IllegalArgumentException("Positive page sizes required");
     this.http = http;
-    this.pageSize = pageSize;
+    this.listPageSize = listPageSize;
+    this.contentPageSize = contentPageSize;
   }
 
   public MeetingInput readPinned(Selection selection) throws IOException, InterruptedException {
@@ -57,7 +64,7 @@ public final class PreparedMeetingReader {
         meetings.stream()
             .filter(m -> m.path("id").asText().equals(selection.meetingId().toString()))
             .findFirst()
-            .orElseThrow(() -> new IOException("Meeting absent from frozen discovery"));
+            .orElseThrow(() -> new InputMismatch("Meeting absent from frozen discovery"));
     var source = meeting.path("source");
     require(
         source.path("officialId").asText().equals(selection.officialId())
@@ -78,9 +85,7 @@ public final class PreparedMeetingReader {
     var originals = pages("/operations/" + selection.acquisitionId() + "/originals");
     var preparations = pages("/operations/" + selection.preparationOperationId() + "/preparations");
     require(
-        !selection.inputs().isEmpty()
-            && originals.size() == selection.inputs().size()
-            && preparations.size() == selection.inputs().size(),
+        !selection.inputs().isEmpty() && preparations.size() == selection.inputs().size(),
         "Incomplete selected receipt");
     var seen = new HashSet<UUID>();
     var segmentIds = new HashSet<UUID>();
@@ -93,14 +98,14 @@ public final class PreparedMeetingReader {
           originals.stream()
               .filter(n -> n.path("id").asText().equals(pin.acquisitionItemId().toString()))
               .findFirst()
-              .orElseThrow(() -> new IOException("Missing acquisition item"));
+              .orElseThrow(() -> new InputMismatch("Missing acquisition item"));
       var retained = original.path("retained");
       var prepared =
           preparations.stream()
               .filter(n ->
                   n.path("acquisitionItemId").asText().equals(pin.acquisitionItemId().toString()))
               .findFirst()
-              .orElseThrow(() -> new IOException("Missing preparation item"));
+              .orElseThrow(() -> new InputMismatch("Missing preparation item"));
       require(
           matches(retained, "documentId", pin.documentId())
               && matches(retained, "versionId", pin.versionId())
@@ -133,7 +138,7 @@ public final class PreparedMeetingReader {
                     + "&page="
                     + page
                     + "&size="
-                    + pageSize);
+                    + contentPageSize);
         require(
             matches(response, "documentId", pin.documentId())
                 && matches(response, "versionId", pin.versionId())
@@ -143,7 +148,7 @@ public final class PreparedMeetingReader {
         int currentCount = response.path("unitCount").asInt(-1);
         require(currentCount >= 0 && (count == -1 || currentCount == count), "Changed unit count");
         count = currentCount;
-        verifyPage(response, page, "units");
+        verifyPage(response, page, "units", contentPageSize);
         for (var item : response.path("units")) {
           var unit = EvaluationJson.MAPPER.treeToValue(item, MeetingInput.Unit.class);
           require(unit.ordinal() == units.size(), "Missing or reordered content unit");
@@ -203,14 +208,15 @@ public final class PreparedMeetingReader {
   private List<JsonNode> pages(String path) throws IOException, InterruptedException {
     var result = new ArrayList<JsonNode>();
     for (int page = 0; ; page++) {
-      var response = get(path + "?page=" + page + "&size=" + pageSize);
-      verifyPage(response, page, "items");
+      var response = get(path + "?page=" + page + "&size=" + listPageSize);
+      verifyPage(response, page, "items", listPageSize);
       response.path("items").forEach(result::add);
       if (!response.path("hasNext").asBoolean()) return result;
     }
   }
 
-  private void verifyPage(JsonNode value, int page, String field) throws IOException {
+  private void verifyPage(JsonNode value, int page, String field, int pageSize)
+      throws InputMismatch {
     require(
         value.path("page").asInt(-1) == page
             && value.path("size").asInt(-1) == pageSize
@@ -229,7 +235,7 @@ public final class PreparedMeetingReader {
     return http.get("/internal/v1" + path);
   }
 
-  private void require(boolean condition, String message) throws IOException {
-    if (!condition) throw new IOException(message);
+  private void require(boolean condition, String message) throws InputMismatch {
+    if (!condition) throw new InputMismatch(message);
   }
 }

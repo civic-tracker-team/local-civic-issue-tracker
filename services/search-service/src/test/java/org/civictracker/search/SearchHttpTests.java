@@ -104,6 +104,49 @@ class SearchHttpTests {
   }
 
   @Test
+  void aRetainedOnlyRecordIsSearchedByTitleEvenWhenAnAbandonedRunSealedItsText()
+      throws Exception {
+    fixture.publishRetainedOnlyRecord();
+    assertEquals(Indexer.Outcome.BUILT, indexer.refresh());
+    assertEquals(0, search("narwhal", null).path("totals").path("records").asLong());
+    assertFalse(OWNERS.requested.stream().anyMatch(path -> path.contains(
+        SyntheticPublication.id("P-traffic-abandoned").toString())));
+    var found = search("traffic study", "records");
+    assertEquals(1, found.path("totals").path("records").asLong());
+    var hit = found.path("records").get(0);
+    assertEquals(SyntheticPublication.TRAFFIC.toString(), hit.path("id").asString());
+    assertFalse(hit.path("details").path("textSearched").asBoolean());
+    assertEquals(1, found.path("collection").path("recordsSearchedByTitleOnly").asLong());
+  }
+
+  @Test
+  void anExcludedWordAnywhereInARecordExcludesIt() throws Exception {
+    publishFirst();
+    // The staff report mentions parking in its title and on page 1, and cost only on page 2.
+    var all = ids(search("parking", "records").path("records"));
+    assertTrue(all.contains(STAFF_REPORT.toString()));
+    var excluded = search("parking -cost", "records");
+    var kept = ids(excluded.path("records"));
+    assertFalse(kept.contains(STAFF_REPORT.toString()));
+    assertEquals(all.size() - 1, kept.size());
+    assertEquals(kept.size(), excluded.path("totals").path("records").asLong());
+  }
+
+  @Test
+  void accentsDoNotAffectMatching() throws Exception {
+    fixture.publishAccentedMeeting();
+    assertEquals(Indexer.Outcome.BUILT, indexer.refresh());
+    for (var q : List.of("reunion especial", "Reunión", "REUNION")) {
+      var found = search(q, "meetings");
+      assertEquals(1, found.path("totals").path("meetings").asLong(), q);
+      assertEquals(M5.toString(), found.path("meetings").get(0).path("id").asString());
+    }
+    // An accented query also finds unaccented text.
+    var planning = search("plánning commissión", "meetings");
+    assertEquals(M3.toString(), planning.path("meetings").get(0).path("id").asString());
+  }
+
+  @Test
   void aMisrouted404IsAFailureNotAnEmptyCollection() throws Exception {
     OWNERS.fail("/internal/v1/publications/current", 404);
     assertEquals(Indexer.Outcome.FAILED, indexer.refresh());

@@ -103,33 +103,26 @@ public final class PublishedSources {
   }
 
   /**
-   * The preparation whose text is indexed. A preparation pinned by the manifest is used exactly,
-   * and must be sealed and agree with what analysis cited. Without a pin, it is the one analysis
-   * cited, otherwise the only sealed one. Null when that choice is ambiguous, so the record is
-   * searchable by title only.
+   * The preparation whose text is indexed: exactly the one the manifest pins for an
+   * ANALYSIS_INPUT source, which must be sealed and agree with what analysis cited. A
+   * RETAINED_ONLY source has no pin and is searchable by title only (null), even when Records
+   * holds a sealed preparation of it, such as one from an abandoned run. Analysis may cite only
+   * pinned versions.
    */
   static UUID preparation(UUID pinned, Set<UUID> cited, Set<UUID> sealed)
       throws OwnerUnavailable {
     if (pinned == null) {
-      return preparation(cited, sealed);
+      if (!cited.isEmpty()) {
+        throw new OwnerUnavailable(
+            "PUBLICATION_MISMATCH", "Revision cites a version without a pinned preparation");
+      }
+      return null;
     }
     if (!sealed.contains(pinned) || !(cited.isEmpty() || cited.equals(Set.of(pinned)))) {
       throw new OwnerUnavailable(
           "PUBLICATION_MISMATCH", "Pinned preparation is not sealed or was not the one cited");
     }
     return pinned;
-  }
-
-  /** The fallback when the manifest pins no preparation (before PR #8 states one). */
-  static UUID preparation(Set<UUID> cited, Set<UUID> sealed) {
-    if (cited.size() == 1) {
-      var only = cited.iterator().next();
-      return sealed.contains(only) ? only : null;
-    }
-    if (cited.isEmpty() && sealed.size() == 1) {
-      return sealed.iterator().next();
-    }
-    return null;
   }
 
   static Manifest manifest(JsonNode node) throws OwnerUnavailable {
@@ -146,8 +139,15 @@ public final class PublishedSources {
         var ref = new SourceRef(uuid(source, "documentId"), uuid(source, "versionId"));
         sources.add(ref);
         var stated = source.path("preparationId");
-        if (!stated.isMissingNode() && !stated.isNull()) {
-          var pinned = uuid(source, "preparationId");
+        var pinned =
+            stated.isMissingNode() || stated.isNull() ? null : uuid(source, "preparationId");
+        var role = text(source, "role");
+        if (!(("ANALYSIS_INPUT".equals(role) && pinned != null)
+            || ("RETAINED_ONLY".equals(role) && pinned == null))) {
+          throw new OwnerUnavailable(
+              "INVALID_MANIFEST", "Manifest source role and preparation disagree");
+        }
+        if (pinned != null) {
           var earlier = preparations.putIfAbsent(ref, pinned);
           if (earlier != null && !earlier.equals(pinned)) {
             throw new OwnerUnavailable(

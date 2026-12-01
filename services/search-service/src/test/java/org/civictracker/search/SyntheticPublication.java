@@ -44,6 +44,11 @@ final class SyntheticPublication {
   static final UUID HYDROLOGY = id("doc-hydrology");
   static final UUID V_HYDROLOGY = id("v-hydrology");
   static final UUID P3 = id("publication-3");
+  static final UUID P4 = id("publication-4");
+  static final UUID P5 = id("publication-5");
+  static final UUID M5 = id("meeting-5");
+  static final UUID TRAFFIC = id("doc-traffic");
+  static final UUID V_TRAFFIC = id("v-traffic");
   static final UUID PARKING = id("issue-parking");
   static final UUID SIDEWALK = id("issue-sidewalk");
   static final UUID SKATE = id("issue-skate");
@@ -78,7 +83,7 @@ final class SyntheticPublication {
             List.of(association("d-budget", BUDGET_ISSUE, "SOURCE_STATED", BUDGET, V_BUDGET, "P-budget"))));
     var meetings = new ArrayList<>(firstMeetings());
     meetings.add(
-        manifestMeeting(M4, "2026-11-04", "Budget Workshop", "ANALYZED", R4, List.of(ref(BUDGET, V_BUDGET))));
+        manifestMeeting(M4, "2026-11-04", "Budget Workshop", "ANALYZED", R4, List.of(input(BUDGET, V_BUDGET, "P-budget"))));
     stub.put("/internal/v1/publications/current", manifest(P2, meetings, "2026-11-30"));
   }
 
@@ -102,20 +107,46 @@ final class SyntheticPublication {
     content(V_HYDROLOGY, HYDROLOGY, "P-hydrology", units);
     content(V_HYDROLOGY, HYDROLOGY, "P-hydrology-unpublished",
         List.of(pdf(0, 1, "Quokka habitat survey.")));
-    var pinned = new LinkedHashMap<String, String>(ref(HYDROLOGY, V_HYDROLOGY));
-    pinned.put("preparationId", id("P-hydrology").toString());
     var meetings = new ArrayList<>(firstMeetings());
     meetings.set(1, manifestMeeting(M2, "2026-10-21", "City Council Regular Meeting", "ANALYZED",
-        R2, List.of(ref(MINUTES, V_MINUTES), pinned)));
+        R2, List.of(input(MINUTES, V_MINUTES, "P-minutes"),
+        input(HYDROLOGY, V_HYDROLOGY, "P-hydrology"))));
     stub.put("/internal/v1/publications/current", manifest(P3, meetings, "2026-10-31"));
+  }
+
+  /**
+   * Makes publication 4 current: publication 1 plus a traffic study kept at the second meeting as
+   * RETAINED_ONLY. An abandoned run sealed a preparation of it, which is the only one Records
+   * holds; its text has a word found nowhere else and must never be indexed.
+   */
+  void publishRetainedOnlyRecord() {
+    publishFirst();
+    document(TRAFFIC, V_TRAFFIC, "attachment-history", "Downtown Traffic Study", M2,
+        "Parking Structure Construction Contract", "P-traffic-abandoned");
+    content(V_TRAFFIC, TRAFFIC, "P-traffic-abandoned",
+        List.of(pdf(0, 1, "Narwhal crossing counts at the structure entrance.")));
+    var meetings = new ArrayList<>(firstMeetings());
+    meetings.set(1, manifestMeeting(M2, "2026-10-21", "City Council Regular Meeting", "ANALYZED",
+        R2, List.of(input(MINUTES, V_MINUTES, "P-minutes"), retained(TRAFFIC, V_TRAFFIC))));
+    stub.put("/internal/v1/publications/current", manifest(P4, meetings, "2026-10-31"));
+  }
+
+  /** Makes publication 5 current: publication 1 plus a skipped meeting with an accented title. */
+  void publishAccentedMeeting() {
+    publishFirst();
+    stub.put("/internal/v1/meetings/" + M5, meeting(M5, "Reunión Especial", List.of()));
+    var meetings = new ArrayList<>(firstMeetings());
+    meetings.add(manifestMeeting(M5, "2026-10-29", "Reunión Especial", "SKIPPED", null, List.of()));
+    stub.put("/internal/v1/publications/current", manifest(P5, meetings, "2026-10-31"));
   }
 
   private List<Map<String, Object>> firstMeetings() {
     return List.of(
         manifestMeeting(M1, "2026-10-07", "City Council Regular Meeting", "ANALYZED", R1,
-            List.of(ref(AGENDA, V_AGENDA), ref(STAFF_REPORT, V_STAFF), ref(LIBRARY, V_LIBRARY))),
+            List.of(input(AGENDA, V_AGENDA, "P-agenda"), input(STAFF_REPORT, V_STAFF, "P-staff"),
+                input(LIBRARY, V_LIBRARY, "P-library"))),
         manifestMeeting(M2, "2026-10-21", "City Council Regular Meeting", "ANALYZED", R2,
-            List.of(ref(MINUTES, V_MINUTES))),
+            List.of(input(MINUTES, V_MINUTES, "P-minutes"))),
         manifestMeeting(M3, "2026-10-28", "Planning Commission - Cancelled", "CANCELLED", null,
             List.of()));
   }
@@ -256,8 +287,24 @@ final class SyntheticPublication {
     return meeting;
   }
 
-  private static Map<String, String> ref(UUID document, UUID version) {
-    return Map.of("documentId", document.toString(), "versionId", version.toString());
+  /** A manifest source analysis was given, pinned to its exact sealed preparation. */
+  private static Map<String, String> input(UUID document, UUID version, String preparation) {
+    return source(document, version, "ANALYSIS_INPUT", id(preparation).toString());
+  }
+
+  /** A manifest source Records kept but analysis was not given. It pins no preparation. */
+  private static Map<String, String> retained(UUID document, UUID version) {
+    return source(document, version, "RETAINED_ONLY", null);
+  }
+
+  private static Map<String, String> source(
+      UUID document, UUID version, String role, String preparation) {
+    var source = new LinkedHashMap<String, String>();
+    source.put("documentId", document.toString());
+    source.put("versionId", version.toString());
+    source.put("role", role);
+    source.put("preparationId", preparation);
+    return source;
   }
 
   private static Map<String, Object> revision(UUID id, UUID meeting, String date,

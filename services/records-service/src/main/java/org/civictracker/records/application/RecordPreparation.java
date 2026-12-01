@@ -34,6 +34,7 @@ import org.civictracker.records.persistence.PreparedContent;
 import org.civictracker.records.persistence.PreparedSegment;
 import org.civictracker.records.persistence.PreparedUnit;
 import org.civictracker.records.persistence.RecordOperation;
+import org.civictracker.records.portal.primegov.PrimeGovSelection;
 import org.civictracker.records.preparation.HtmlContentExtractor;
 import org.civictracker.records.preparation.PdfContentExtractor;
 import org.civictracker.records.storage.OriginalFileStore;
@@ -89,6 +90,7 @@ public class RecordPreparation {
             || !Objects.equals(old.runId(), command.runId())
             || !old.profileId().equals(command.profileId())
             || old.freshRevision() != command.freshRevision()
+            || old.documentSelection() != command.documentSelection()
             || !Objects.equals(prior.replacesId, command.replacesOperationId())) {
           throw new OperationProblem(409, "OPERATION_INPUT_CONFLICT");
         }
@@ -110,32 +112,40 @@ public class RecordPreparation {
       if (rows.size() > settings.maxInputs()) {
         throw new OperationProblem(422, "PREPARATION_INPUT_LIMIT");
       }
+      var targets = rows.stream().map(row -> json.readValue(row.targetJson, Target.class)).toList();
+      var choice = PrimeGovSelection.select(command.documentSelection(), targets);
       var inputs =
-          rows.stream()
-              .map(row ->
-                  new Input(
-                      row.id,
-                      row.documentId,
-                      row.versionId,
-                      row.artifactId,
-                      row.sha256,
-                      row.byteLength,
-                      json.readValue(row.targetJson, Target.class).format()))
+          choice.selected().stream()
+              .map(index -> {
+                var row = rows.get(index);
+                return new Input(
+                    row.id,
+                    row.documentId,
+                    row.versionId,
+                    row.artifactId,
+                    row.sha256,
+                    row.byteLength,
+                    targets.get(index).format());
+              })
               .toList();
       Specification specification = specification(profile);
-      return operations.accept(
-          command.operationId(),
-          Kind.PREPARATION,
-          json.writeValueAsString(
-              new Selection(
-                  command.acquisitionOperationId(),
-                  command.runId(),
-                  command.profileId(),
-                  command.freshRevision(),
-                  specification,
-                  Hashes.sha256(json.writeValueAsBytes(specification)),
-                  inputs)),
-          command.replacesOperationId());
+      var status =
+          operations.accept(
+              command.operationId(),
+              Kind.PREPARATION,
+              json.writeValueAsString(
+                  new Selection(
+                      command.acquisitionOperationId(),
+                      command.runId(),
+                      command.profileId(),
+                      command.freshRevision(),
+                      command.documentSelection(),
+                      specification,
+                      Hashes.sha256(json.writeValueAsBytes(specification)),
+                      inputs)),
+              command.replacesOperationId());
+      choice.notes().forEach(code -> operations.note(status.id(), code));
+      return operations.status(status.id());
     });
   }
 

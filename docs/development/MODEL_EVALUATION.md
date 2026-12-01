@@ -42,11 +42,13 @@ The command verifies the model digest and reads every selected content page. It 
 
 `citation-index.json` maps global lines to units, permanent source identities and exact code-point spans. `model-input.txt` contains the selected text shown to the model, with document and section headers and addresses `L1` through `LN`. Blank lines retain addresses. `model-reply.json` saves a parsed answer. `resolution.json` records each raw citation's spans or problem. `candidates.json` is saved when interpretation reaches canonical validation, even if that validation fails. `validation.json` records typed problem codes and locations. An unresolved range prevents canonical output for the whole reply.
 
-## Read the frozen contract
+## Read the findings contract
 
 The T06 contract is `grounded-findings-3`, frozen with the final instruction wording of November 18, 2026. It was developed on two development meetings and was not tuned beyond them. This is a feasibility result, not a production model or profile choice.
 
-The schema places `issues` before `developments`. Issues have `id`, `matterType`, `name` and `priorIssueId`. Developments have `evidence`, `finding`, `does` and `links`. A citation contains only inclusive `firstLine` and `lastLine` global bounds. The model supplies no quotations, permanent UUIDs or evidence identities. Java resolves exact spans without splitting, clamping, repairing or substituting a range.
+ADR-0056 changes only citation acceptance in `grounded-findings-4`. Ranges may cross sections within one document, retaining exact spans for each selected segment. Cross-document ranges still fail. The instructions, examples, schema and rendered messages are unchanged, including the instruction against crossing sections. Current receipts use detail `same-document-cross-section-ranges`. Saved successful revision-3 trials still import and keep their receipt's revision.
+
+The schema places `issues` before `developments`. Issues have `id`, `matterType`, `name` and `priorIssueId`. Developments have `evidence`, `finding`, `does` and `links`. A citation contains only inclusive `firstLine` and `lastLine` global bounds. The model supplies no quotations, permanent UUIDs or evidence identities. Java resolves exact spans without changing the selected bounds, clamping them, repairing a range or substituting another source.
 
 Java renders descriptions from the finding and `does`, and derives statuses and date roles:
 
@@ -63,9 +65,9 @@ Kazim decided T5 and T6 on November 17, 2026. T5 includes agenda recommendations
 
 Links with the same issue and basis within a development merge into one canonical association, preserving the first-use order of exact evidence spans. Each later link gets `LINKS_MERGED`. Different bases remain separate and fail as `DUPLICATE_ASSOCIATION`. Raw links and traces remain available.
 
-Every `Problem.Code` invalidates output except `UNUSED_ISSUE` and `LINKS_MERGED`. For example, `MALFORMED_REPLY` rejects invalid shape, `RANGE_CROSSES_UNITS` rejects cross-unit ranges, and date or source-integrity codes reject inconsistent candidates. The [T06 design](../engineering/design/T06_DESIGN.md#citations-and-validation) lists the full code catalog. An unresolved outcome reports citation root causes without errors from partial candidates. Unused issues are omitted from canonical candidates but retained in the raw reply.
+Every `Problem.Code` invalidates output except `UNUSED_ISSUE` and `LINKS_MERGED`. For example, `MALFORMED_REPLY` rejects invalid shape, `RANGE_CROSSES_DOCUMENTS` rejects cross-document ranges, and date or source-integrity codes reject inconsistent candidates. `RANGE_CROSSES_UNITS` remains readable in legacy artifacts but is not produced for new replies. The [T06 design](../engineering/design/T06_DESIGN.md#citations-and-validation) lists the full code catalog. An unresolved outcome reports citation root causes without errors from partial candidates. Unused issues are omitted from canonical candidates but retained in the raw reply.
 
-Current receipts write `unit-6c-synthetic-wording`. Receipts from the final development trials retain `unit-6c-synthetic-wording-and-name-coverage`. Only the detail label changed. Prompts, schemas and behavior are identical.
+Revision-3 receipts write `unit-6c-synthetic-wording`. Receipts from the final development trials retain `unit-6c-synthetic-wording-and-name-coverage`. Those two revision-3 detail labels have identical prompts, schemas and behavior. Revision 4 preserves the prompt and schema but accepts same-document cross-section ranges.
 
 Worked examples use synthetic text and line and alias numbers from 90001. Instructions use no concrete live citation numbers or wording copied from development meetings beyond a fixed allowlist of standard agenda boilerplate. Before trials, a private check compares the full system prompt with development inputs for shared four-word sequences. It uses lowercase Unicode letter and digit tokens, no length filter, and a fixed boilerplate allowlist. Other matches require a meaning-preserving rephrasing or a stop for review. The allowlist stays fixed.
 

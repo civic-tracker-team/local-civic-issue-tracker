@@ -1,5 +1,6 @@
 package org.civictracker.records.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.List;
@@ -48,6 +49,11 @@ public final class PreparationData {
     }
   }
 
+  public enum AmbiguousPages {
+    FAIL,
+    FULL_PAGE_OCR
+  }
+
   public record Profile(
       String revision,
       int maxPages,
@@ -57,7 +63,32 @@ public final class PreparationData {
       int maxRegions,
       double renderDpi,
       String ocrFingerprint,
-      List<Routing> routing) {
+      List<Routing> routing,
+      @JsonInclude(JsonInclude.Include.NON_NULL) AmbiguousPages ambiguousPages) {
+    public Profile(
+        String revision,
+        int maxPages,
+        long maxInputBytes,
+        long maxPixels,
+        int maxCharactersPerUnit,
+        int maxRegions,
+        double renderDpi,
+        String ocrFingerprint,
+        List<Routing> routing) {
+      this(
+          revision,
+          maxPages,
+          maxInputBytes,
+          maxPixels,
+          maxCharactersPerUnit,
+          maxRegions,
+          renderDpi,
+          ocrFingerprint,
+          routing,
+          null);
+    }
+
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
     public Profile {
       maxPages = maxPages == 0 ? 5000 : maxPages;
       maxInputBytes = maxInputBytes == 0 ? 268435456 : maxInputBytes;
@@ -102,9 +133,29 @@ public final class PreparationData {
       UUID runId,
       String profileId,
       boolean freshRevision,
+      DocumentSelection documentSelection,
       Specification specification,
       String fingerprint,
       List<Input> inputs) {
+    public Selection(
+        UUID acquisitionOperationId,
+        UUID runId,
+        String profileId,
+        boolean freshRevision,
+        Specification specification,
+        String fingerprint,
+        List<Input> inputs) {
+      this(
+          acquisitionOperationId,
+          runId,
+          profileId,
+          freshRevision,
+          null,
+          specification,
+          fingerprint,
+          inputs);
+    }
+
     public Selection {
       inputs = List.copyOf(inputs);
     }
