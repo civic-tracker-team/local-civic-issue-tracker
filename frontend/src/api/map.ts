@@ -124,8 +124,8 @@ function listingSummary(m: WireMeetingSummary): string {
   switch (m.disposition) {
     case 'ANALYZED': return m.developmentCount === 1 ? '1 development found in the records' : `${m.developmentCount} developments found in the records`;
     case 'CANCELLED': return 'Cancelled';
-    case 'SKIPPED': return 'Held; its records were not analyzed';
-    case 'NO_RETAINED_ORIGINALS': return 'Held; no records were retained for it';
+    case 'SKIPPED': return 'Skipped; its records were not analyzed';
+    case 'NO_RETAINED_ORIGINALS': return 'No records were retained for it';
   }
 }
 

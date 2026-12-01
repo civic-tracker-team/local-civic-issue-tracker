@@ -105,6 +105,7 @@ describe('meeting outcomes at meeting level (FR-38)', () => {
     expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } }))).toMatch(/not analyzed/);
     expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED', skipReason: 'Duplicate listing' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } })))
       .toBe('This meeting’s records were not analyzed, so its outcomes are unavailable here. Reason given: Duplicate listing');
+    expect(map.meetingSummary(summary({ disposition: 'SKIPPED' })).listingSummary).toBe('Skipped; its records were not analyzed');
   });
 
   it('marks retained-only originals that analysis did not read', () => {
