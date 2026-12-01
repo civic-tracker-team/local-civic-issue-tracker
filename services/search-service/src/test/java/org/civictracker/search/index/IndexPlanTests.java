@@ -57,6 +57,50 @@ class IndexPlanTests {
   }
 
   @Test
+  void aPinnedPreparationWithoutTextIsCountedAsTitleOnly() {
+    var analyzed = meeting("2026-10-07", "a");
+    var meeting =
+        new Published.Meeting(
+            analyzed.meetingId(), "a", analyzed.date(), "Council", "SKIPPED", null,
+            analyzed.sources());
+    var untexted = collection(List.of(meeting), Map.of(), false);
+    var empty =
+        new Published.Collection(
+            untexted.manifest(),
+            untexted.meetings(),
+            untexted.revisions(),
+            untexted.versions(),
+            Map.of(new Published.SourceRef(DOC, VERSION), List.of()));
+    var plan = IndexPlan.build(empty);
+    assertEquals(false, only(plan, IndexPlan.Kind.RECORD).details().get("textSearched"));
+    assertEquals(1, plan.untextedVersions());
+  }
+
+  @Test
+  void developmentsWithTheSameWordingAreCountedSeparately() {
+    var meeting = meeting("2026-10-07", "a");
+    var citation = new Citation(DOC, VERSION, PREP);
+    var first = UUID.randomUUID();
+    var second = UUID.randomUUID();
+    var revision =
+        new Published.Revision(
+            meeting.revisionId(), meeting.meetingId(), meeting.date(),
+            List.of(
+                new Published.Development(first, "Item continued.", List.of(citation)),
+                new Published.Development(second, "Item continued.", List.of(citation))),
+            List.of(new Published.IssueMention(ISSUE, "N")),
+            List.of(
+                new Published.Association(first, ISSUE, "SOURCE_STATED", List.of(citation)),
+                new Published.Association(second, ISSUE, "SOURCE_STATED", List.of(citation))));
+    var issue =
+        only(
+            IndexPlan.build(collection(List.of(meeting), Map.of(meeting.revisionId(), revision))),
+            IndexPlan.Kind.ISSUE);
+    assertEquals(2, issue.details().get("developmentCount"));
+    assertEquals("Item continued.", issue.body());
+  }
+
+  @Test
   void sourceTextCannotFakeSnippetMatchMarkers() {
     var analyzed = meeting("2026-10-07", "a");
     var meeting =
