@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { getCoverage, getHome, isSample, type Coverage, type HomeData, type SearchKind } from '../../api';
+import { getCoverage, getHome, isSample, skippedNote, type Coverage, type HomeData, type SearchKind } from '../../api';
 import { BasisTag } from '../../components';
 import './Home.css';
 
@@ -32,8 +32,8 @@ export function Home() {
     </section>
     <section className="home-coverage" aria-labelledby="home-coverage-heading">
       <div className="home-section-heading"><h2 id="home-coverage-heading">What this collection covers</h2><a className="tap-target" href="#home-records-details">About the records</a></div>
-      <p id="home-records-details">{coverage.authority}, <strong>{coverage.range}</strong>: {coverage.recordTypes.length > 1 ? `${coverage.recordTypes.slice(0, -1).join(', ')} and ${coverage.recordTypes.at(-1)}` : coverage.recordTypes[0] ?? 'records'} from {coverage.scheduled} scheduled meetings ({coverage.held} held, {coverage.cancelled} cancelled). Anything outside this set won't appear in results.</p>
-      <div className="home-heat" role="img" aria-label={`Meetings held per month, ${coverage.range}. ${coverage.scheduled} scheduled, ${coverage.held} held, ${coverage.cancelled} cancelled; ${coverage.upcoming} upcoming. ${years.map(year => `${year}: ${coverage.months.filter(m => m.year === year).map(m => `${m.month}: ${m.held} held${m.cancelled ? ', cancelled meeting' : ''}${m.upcoming ? ', upcoming' : ''}`).join('; ')}`).join('. ')}`}>
+      <p id="home-records-details">{coverage.authority}, <strong>{coverage.range}</strong>: {coverage.recordTypes.length > 1 ? `${coverage.recordTypes.slice(0, -1).join(', ')} and ${coverage.recordTypes.at(-1)}` : coverage.recordTypes[0] ?? 'records'} from {coverage.scheduled} scheduled meetings ({coverage.held} held, {coverage.cancelled} cancelled).{skippedNote(coverage)} Anything outside this set won't appear in results.</p>
+      <div className="home-heat" role="img" aria-label={`Meetings held per month, ${coverage.range}. ${coverage.scheduled} scheduled, ${coverage.held} held, ${coverage.cancelled} cancelled; ${coverage.upcoming} upcoming.${skippedNote(coverage)} ${years.map(year => `${year}: ${coverage.months.filter(m => m.year === year).map(m => `${m.month}: ${m.held} held${m.cancelled ? ', cancelled meeting' : ''}${m.upcoming ? ', upcoming' : ''}`).join('; ')}`).join('. ')}`}>
         <span/>{['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((month, i) => <span key={i}>{month}</span>)}
         {years.map(year => <Fragment key={year}><strong>{year}</strong>{coverage.months.filter(m => m.year === year).map(m => <span key={m.month} className={`home-heat-cell${m.cancelled ? ' is-cancelled' : ''}${m.upcoming ? ' is-upcoming' : ''}${m.notYet ? ' is-future' : ''}`} style={{ background: m.upcoming || m.notYet ? 'transparent' : `var(--heat${Math.min(m.held, 3)})` }}/>)}</Fragment>)}
       </div>

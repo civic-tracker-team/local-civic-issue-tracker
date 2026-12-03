@@ -1,6 +1,7 @@
 import * as live from './live';
 import * as sample from './client';
 export * from './types';
+export { skippedNote } from './map';
 
 /**
  * `VITE_DATA_MODE=live` reads the public routes; anything else keeps the typed sample data

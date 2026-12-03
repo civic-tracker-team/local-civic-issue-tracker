@@ -50,7 +50,7 @@ Each passage has the exact saved text, its record version and meeting, and a loc
 
 An EARLIER_ACTION reports an action taken before the meeting, so it isn't counted as one of this meeting's outcomes. `minutesInCollection` says whether a published record for the meeting has a type containing "Minutes", so the page doesn't read missing minutes as "no action was taken" (FR-38). Outcomes are not attributed to individual agenda items.
 
-Meeting `disposition` is `ANALYZED`, `CANCELLED`, `SKIPPED` or `NO_RETAINED_ORIGINALS`, as in the manifest. Only analyzed meetings have developments. A skipped meeting carries the maintainer's `skipReason` from the manifest, as plain text, or null.
+Meeting `disposition` is `ANALYZED`, `CANCELLED`, `SKIPPED` or `NO_RETAINED_ORIGINALS`, as in the manifest. Only analyzed meetings have developments. The manifest's `skipReason` is a maintainer note, often with internal codes, so it is not served. A skipped listing may duplicate a held meeting, so the browser counts skipped meetings apart from scheduled and held ones.
 
 ## Membership and caching
 
@@ -67,7 +67,7 @@ Each manifest source has a `role`. An `ANALYSIS_INPUT` source names the one `pre
 - a revision that cites a version outside the manifest, a retained-only version, or a preparation other than the pinned one
 - saved data that fails the T08 read-side checks
 
-All pages of a publication are built on its first request and kept in memory under its ID. Up to three publications are kept. A failed build is not kept, and the next request tries again. Agenda items, version titles, record types and portal links come from Records at build time rather than from the manifest.
+All pages of a publication are built on its first request and kept in memory under its ID. Records reads run up to eight at a time, and the first failure in manifest order is the one reported. Up to three publications are kept. A failed build is not kept, and the next request tries again. Agenda items, version titles, record types and portal links come from Records at build time rather than from the manifest.
 
 Official and video links are offered only as absolute `http` or `https` URLs without user information. Source text is plain text with control characters removed. Render it as text, never as markup (NFR-02).
 
@@ -91,7 +91,8 @@ Problems follow RFC 9457 with a stable `code` and a `correlationId`. Owner detai
 `tools/verify-java.ps1` runs `PublishedCollectionTests`, which uses loopback owners without Spring, and `PublicReadsHttpTests`, which drives the routes over HTTP. They use a synthetic three-meeting publication and cover:
 - an unpublished revision, an unpinned version and a later meeting under an earlier pin, none of which appear
 - FR-38 outcomes, including an earlier action and missing minutes
-- unlinked records, retained-only originals, cancelled meetings and a skipped meeting's reason
+- unlinked records, retained-only originals, cancelled meetings, and a skipped meeting whose reason is not served
+- concurrent reads that report the first failure in manifest order
 - a citation that crosses a page break, shown as one passage per page
 - source roles that disagree with their preparation, and citations of a retained-only version or another preparation
 - rejected script URLs

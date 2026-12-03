@@ -142,7 +142,7 @@ export function meetingSummary(m: WireMeetingSummary): Meeting {
 export function outcomeStatement(page: WireMeetingPage): string {
   const { status, minutesInCollection } = page.outcomes;
   if (status === 'CANCELLED') return 'This meeting was cancelled.';
-  if (page.meeting.disposition === 'SKIPPED') return `This meeting’s records were not analyzed, so its outcomes are unavailable here.${page.meeting.skipReason ? ` Reason given: ${page.meeting.skipReason}` : ''}`;
+  if (page.meeting.disposition === 'SKIPPED') return 'This meeting’s records were not analyzed, so its outcomes are unavailable here.';
   if (page.meeting.disposition === 'NO_RETAINED_ORIGINALS') return 'No records were retained for this meeting, so its outcomes are unavailable here.';
   if (status === 'RECORDED') return '';
   return minutesInCollection
@@ -172,7 +172,10 @@ export function meetingListing(list: WireMeetingList) {
   return { months };
 }
 
-/** Coverage from the collection and its meetings. Counts come from published meetings only. */
+/**
+ * Coverage from the collection and its meetings. Counts come from published meetings only.
+ * Skipped listings are counted apart: they were not analyzed and may duplicate a held meeting.
+ */
 export function coverage(collection: WireCollection, meetings: WireMeetingList): Coverage {
   const sorted = [...collection.coverage].sort((a, b) => a.from.localeCompare(b.from));
   const first = sorted[0]?.from, last = sorted.at(-1)?.to;
@@ -183,13 +186,19 @@ export function coverage(collection: WireCollection, meetings: WireMeetingList):
     while (year < endYear || (year === endYear && month <= endMonth)) {
       const key = `${year}-${String(month).padStart(2, '0')}`;
       const inMonth = meetings.meetings.filter(m => m.date.startsWith(key));
-      months.push({ year, month, held: inMonth.filter(m => m.disposition !== 'CANCELLED').length, cancelled: inMonth.filter(m => m.disposition === 'CANCELLED').length, upcoming: 0, notYet: false });
+      months.push({ year, month, held: inMonth.filter(m => m.disposition !== 'CANCELLED' && m.disposition !== 'SKIPPED').length, cancelled: inMonth.filter(m => m.disposition === 'CANCELLED').length, upcoming: 0, notYet: false });
       month++; if (month > 12) { month = 1; year++; }
     }
   }
-  const cancelled = collection.dispositions.CANCELLED ?? 0;
+  const cancelled = collection.dispositions.CANCELLED ?? 0, skipped = collection.dispositions.SKIPPED ?? 0;
   return { authority: AUTHORITY, range: first && last ? `${shortMonth(first)} – ${shortMonth(last)}` : 'No published range', recordTypes: collection.recordTypes,
-    scheduled: collection.meetingCount, held: collection.meetingCount - cancelled, cancelled, upcoming: 0, months };
+    scheduled: collection.meetingCount - skipped, held: collection.meetingCount - skipped - cancelled, cancelled, skipped, upcoming: 0, months };
+}
+
+/** Skipped meeting listings, stated apart from the scheduled count; empty when there are none. */
+export function skippedNote(coverage: Coverage): string {
+  if (!coverage.skipped) return '';
+  return coverage.skipped === 1 ? ' 1 more meeting listing was skipped and not analyzed.' : ` ${coverage.skipped} more meeting listings were skipped and not analyzed.`;
 }
 
 function passageHeading(p: WirePassage) {
@@ -247,7 +256,7 @@ export function searchResults(query: SearchParameters, wire: WireSearch): Search
       basis: link ? (link.inferred ? 'inferred' as const : 'stated' as const) : null, excerpt: excerpt(h.snippet) };
   });
   const meetings = (wire.meetings ?? []).filter(h => inYear(h.date, query.year)).map(h => ({ ...meetingSummary({ id: h.id, officialId: h.details.officialId, date: h.date ?? '', title: h.label,
-    committeeId: h.details.committeeId, disposition: h.details.disposition, skipReason: null, developmentCount: 0, recordCount: h.details.recordCount, videoUrl: null }), summary: h.snippet.map(f => f.text).join('') }));
+    committeeId: h.details.committeeId, disposition: h.details.disposition, developmentCount: 0, recordCount: h.details.recordCount, videoUrl: null }), summary: h.snippet.map(f => f.text).join('') }));
   const filtered = query.year !== undefined;
   const total = (kind: 'issues' | 'records' | 'meetings', shown: number) => !query.in.includes(kind) ? 0 : filtered ? shown : wire.totals[kind] ?? 0;
   return { query, issues, records, meetings, totals: { issues: total('issues', issues.length), records: total('records', records.length), meetings: total('meetings', meetings.length) }, sampleSubset: filtered };

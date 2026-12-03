@@ -14,8 +14,8 @@ public final class PublishedInputs {
   public record SourceRef(UUID documentId, UUID versionId) {}
 
   /**
-   * A manifest meeting. {@code revisionId} is set exactly when the disposition is ANALYZED. {@code
-   * skipReason} is the maintainer's stated reason for a SKIPPED meeting, or null.
+   * A manifest meeting. {@code revisionId} is set exactly when the disposition is ANALYZED. The
+   * manifest's skip reason is a maintainer note and is deliberately not read.
    */
   public record ManifestMeeting(
       UUID meetingId,
@@ -24,8 +24,7 @@ public final class PublishedInputs {
       String title,
       String disposition,
       UUID revisionId,
-      List<SourceRef> sources,
-      String skipReason) {
+      List<SourceRef> sources) {
     public ManifestMeeting {
       sources = List.copyOf(sources);
     }

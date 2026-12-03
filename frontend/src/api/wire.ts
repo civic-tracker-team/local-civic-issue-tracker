@@ -23,7 +23,7 @@ export interface WireIssueSummary { id: Uuid; name: string; developmentCount: nu
 export interface WireIssueList { publicationId: Uuid; issues: WireIssueSummary[] }
 export interface WireTimelineEntry { development: WireDevelopment; displayDate: WireDate; basis: WireBasis; linkPassages: WirePassage[] }
 export interface WireIssuePage { publicationId: Uuid; issue: WireIssueSummary; summary: string[]; timeline: WireTimelineEntry[]; records: WireRecordRef[] }
-export interface WireMeetingSummary { id: Uuid; officialId: string | null; date: IsoDate; title: string | null; committeeId: string | null; disposition: WireDisposition; skipReason: string | null; developmentCount: number; recordCount: number; videoUrl: string | null }
+export interface WireMeetingSummary { id: Uuid; officialId: string | null; date: IsoDate; title: string | null; committeeId: string | null; disposition: WireDisposition; developmentCount: number; recordCount: number; videoUrl: string | null }
 export interface WireMeetingList { publicationId: Uuid; meetings: WireMeetingSummary[] }
 export interface WireAgendaItem { id: Uuid; officialItemId: string | null; label: string | null; records: WireRecordRef[] }
 export interface WireOutcome { status: 'RECORDED' | 'UNAVAILABLE' | 'CANCELLED'; developmentIds: Uuid[]; minutesInCollection: boolean }

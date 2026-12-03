@@ -17,7 +17,7 @@ export interface RecordPassage { heading: string; before: string; highlight: str
 export interface Version { id: string; number: number; publicationDate: string | null; correctedDate: string | null; retrievedDate: string; correction: string | null; originalUrl: string | null; passages: RecordPassage[] }
 export interface CivicRecord { id: string; title: string; /** Title of the matched part, shown in search results; screens fall back to `title`. */ matchTitle?: string; kind: string; /** Live data only: false for a retained original that analysis didn't read. */ analyzed?: boolean; meetingIds: string[]; sourceMeetingDate: string; currentVersionId: string; pageCount: number | null; versions: Version[]; issueId: string | null; basis: Basis | null; excerpt: { before: string; highlight: string; after: string } }
 export interface CoverageMonth { year: number; month: number; held: number; cancelled: number; upcoming: number; notYet: boolean }
-export interface Coverage { authority: string; range: string; recordTypes: string[]; scheduled: number; held: number; cancelled: number; upcoming: number; months: CoverageMonth[] }
+export interface Coverage { authority: string; range: string; recordTypes: string[]; scheduled: number; held: number; cancelled: number; /** Meeting listings skipped without analysis; not part of `scheduled`. */ skipped: number; upcoming: number; months: CoverageMonth[] }
 export type SearchKind = 'issues' | 'records' | 'meetings';
 export interface SearchParameters { q: string; in: SearchKind[]; year: number | undefined }
 export interface SearchResults { query: SearchParameters; issues: Issue[]; records: CivicRecord[]; meetings: Meeting[]; totals: { issues: number; records: number; meetings: number }; sampleSubset: boolean }

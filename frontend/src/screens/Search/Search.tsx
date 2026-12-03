@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { getCoverage, isSample, listIssues, search, type Coverage, type SearchKind, type SearchResults } from '../../api';
+import { getCoverage, isSample, listIssues, search, skippedNote, type Coverage, type SearchKind, type SearchResults } from '../../api';
 import { BasisTag } from '../../components';
 import './Search.css';
 
@@ -44,7 +44,7 @@ export function Search() {
         <div className="search-record-links"><span className={record.issueId ? '' : 'search-unlinked'}>{record.issueId ? `Part of: ${data.issueNames[record.issueId] ?? record.issueId}` : 'Not linked to any issue yet'}</span>{record.basis && <BasisTag basis={record.basis}/>}{isSample && <span className="search-original" aria-disabled="true">Original document unavailable in sample</span>}</div>
       </article>)}{data.results.records.length < data.results.totals.records && <p className="search-subset">Showing {data.results.records.length} of {data.results.totals.records} records. {isSample ? 'Only these preview records are available in the sample.' : 'Refine the search to see others.'}</p>}</section>}
       {query.in.includes('meetings') && data.results.totals.meetings > 0 && <section className="search-meetings" aria-labelledby="search-meetings-heading"><h2 id="search-meetings-heading">Meetings · {data.results.totals.meetings}</h2>{data.results.meetings.map(meeting => <div key={meeting.id}><Link className="tap-target" to="/meetings/$meetingId" params={{ meetingId: meeting.id }}>{meeting.dateLabel} · {meeting.title}</Link>{meeting.matchingAgendaItems !== null ? <span>{meeting.matchingAgendaItems} matching agenda item{meeting.matchingAgendaItems === 1 ? '' : 's'}</span> : meeting.listingSummary && <span>{meeting.listingSummary}</span>}</div>)}{data.results.meetings.length < data.results.totals.meetings && <p className="search-subset">Showing {data.results.meetings.length} of {data.results.totals.meetings} meetings. {isSample ? 'Only these preview meetings are available in the sample.' : 'Refine the search to see others.'}</p>}</section>}
-      <details id="search-coverage" className="search-coverage"><summary>What’s included in this collection</summary><p>{data.coverage.authority}, {data.coverage.range}: {data.coverage.recordTypes.join(', ')}. {data.coverage.scheduled} scheduled meetings ({data.coverage.held} held, {data.coverage.cancelled} cancelled){data.coverage.upcoming > 0 && `, plus ${data.coverage.upcoming} upcoming`}.{isSample ? ' This screen shows sample records only.' : ' Dates are covered for the meetings processed; other committees may not be included.'}</p></details>
+      <details id="search-coverage" className="search-coverage"><summary>What’s included in this collection</summary><p>{data.coverage.authority}, {data.coverage.range}: {data.coverage.recordTypes.join(', ')}. {data.coverage.scheduled} scheduled meetings ({data.coverage.held} held, {data.coverage.cancelled} cancelled){data.coverage.upcoming > 0 && `, plus ${data.coverage.upcoming} upcoming`}.{skippedNote(data.coverage)}{isSample ? ' This screen shows sample records only.' : ' Dates are covered for the meetings processed; other committees may not be included.'}</p></details>
     </>}
   </div>;
 }

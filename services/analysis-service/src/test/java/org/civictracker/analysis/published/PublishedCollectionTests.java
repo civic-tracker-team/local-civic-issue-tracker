@@ -228,16 +228,30 @@ class PublishedCollectionTests {
   }
 
   @Test
-  void skippedMeetingStatesItsReason() throws Exception {
+  void skippedMeetingKeepsItsReasonPrivate() throws Exception {
     var skipped = meeting(MAR, "M-1", MAR_5, "SKIPPED", null);
-    skipped.put("skipReason", "Duplicate of\u0007 the March 4 listing");
+    skipped.put("skipReason", "Duplicate of the March 4 listing (C-16)");
     coordinator.put(
         "/internal/v1/publications/current",
         manifest(PUB, List.of(range("2026-03-01", "2026-03-31")), skipped));
-    var page = current().meeting(MAR).orElseThrow();
+    var collection = current();
+    var page = collection.meeting(MAR).orElseThrow();
     assertEquals("SKIPPED", page.meeting().disposition());
-    assertEquals("Duplicate of the March 4 listing", page.meeting().skipReason());
     assertEquals("UNAVAILABLE", page.outcomes().status());
+    // The reason is a maintainer note with internal codes; no public view carries it.
+    for (var view : List.<Object>of(page, collection.meetings(), collection.collection()))
+      assertFalse(OwnerClient.JSON.writeValueAsString(view).contains("C-16"));
+  }
+
+  @Test
+  void concurrentReadsReportTheFirstFailureInManifestOrder() throws Exception {
+    records.fail("/internal/v1/meetings/" + JAN, 503);
+    records.fail("/internal/v1/meetings/" + MAR, 500);
+    for (int attempt = 0; attempt < 5; attempt++) {
+      var failure = assertThrows(PublicReadProblem.class, this::current);
+      assertEquals("PUBLIC_READ_UNAVAILABLE", failure.code());
+      assertTrue(failure.getMessage().contains("HTTP 503"), failure.getMessage());
+    }
   }
 
   @Test

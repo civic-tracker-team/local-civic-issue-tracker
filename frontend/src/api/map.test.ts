@@ -14,7 +14,7 @@ const development = (overrides: Partial<WireDevelopment> = {}): WireDevelopment 
   issues: [{ issueId: 'nav', issueName: 'Navigation Center', basis: 'SOURCE_STATED', passages: [passage()] }], ...overrides,
 });
 const summary = (overrides: Partial<WireMeetingSummary> = {}): WireMeetingSummary => ({
-  id: 'm-jan', officialId: 'J-1', date: '2026-01-15', title: 'City Council', committeeId: 'council', disposition: 'ANALYZED', skipReason: null, developmentCount: 1, recordCount: 2, videoUrl: null, ...overrides,
+  id: 'm-jan', officialId: 'J-1', date: '2026-01-15', title: 'City Council', committeeId: 'council', disposition: 'ANALYZED', developmentCount: 1, recordCount: 2, videoUrl: null, ...overrides,
 });
 const meetingPage = (overrides: Partial<WireMeetingPage> = {}): WireMeetingPage => ({
   publicationId: 'p', meeting: summary(), cancellationEvidence: null, agendaItems: [], records: [], developments: [development()],
@@ -102,9 +102,8 @@ describe('meeting outcomes at meeting level (FR-38)', () => {
 
   it('states a cancelled or unanalyzed meeting plainly', () => {
     expect(map.outcomeStatement(meetingPage({ outcomes: { status: 'CANCELLED', developmentIds: [], minutesInCollection: false } }))).toBe('This meeting was cancelled.');
-    expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } }))).toMatch(/not analyzed/);
-    expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED', skipReason: 'Duplicate listing' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } })))
-      .toBe('This meeting’s records were not analyzed, so its outcomes are unavailable here. Reason given: Duplicate listing');
+    expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } })))
+      .toBe('This meeting’s records were not analyzed, so its outcomes are unavailable here.');
     expect(map.meetingSummary(summary({ disposition: 'SKIPPED' })).listingSummary).toBe('Skipped; its records were not analyzed');
   });
 
@@ -125,6 +124,17 @@ describe('coverage (FR-44)', () => {
     expect([coverage.scheduled, coverage.held, coverage.cancelled, coverage.upcoming]).toEqual([3, 2, 1, 0]);
     expect(coverage.months.map(m => [m.month, m.held, m.cancelled])).toEqual([[1, 1, 0], [2, 1, 0], [3, 0, 1]]);
     expect(map.meetingListing(meetings).months.map(m => m.label)).toEqual(['March 2026', 'February 2026', 'January 2026']);
+  });
+
+  it('counts skipped listings apart from scheduled and held meetings', () => {
+    const collection: WireCollection = { publicationId: 'p', coverage: [{ from: '2026-01-01', to: '2026-02-28' }], recordTypes: ['Minutes'], meetingCount: 4, dispositions: { ANALYZED: 2, SKIPPED: 2 }, recordCount: 4, issueCount: 1 };
+    const meetings: WireMeetingList = { publicationId: 'p', meetings: [summary({ id: 'feb', date: '2026-02-03' }), summary({ id: 'feb-dup', date: '2026-02-03', disposition: 'SKIPPED' }), summary(), summary({ id: 'jan-dup', disposition: 'SKIPPED' })] };
+    const coverage = map.coverage(collection, meetings);
+    expect([coverage.scheduled, coverage.held, coverage.cancelled, coverage.skipped]).toEqual([2, 2, 0, 2]);
+    expect(coverage.months.map(m => [m.month, m.held])).toEqual([[1, 1], [2, 1]]);
+    expect(map.skippedNote(coverage)).toBe(' 2 more meeting listings were skipped and not analyzed.');
+    expect(map.skippedNote({ ...coverage, skipped: 1 })).toBe(' 1 more meeting listing was skipped and not analyzed.');
+    expect(map.skippedNote({ ...coverage, skipped: 0 })).toBe('');
   });
 });
 

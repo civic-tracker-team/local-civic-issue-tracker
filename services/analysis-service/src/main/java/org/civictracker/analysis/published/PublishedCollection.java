@@ -226,7 +226,6 @@ public final class PublishedCollection {
         meeting.title(),
         records.committeeId(),
         meeting.disposition(),
-        meeting.skipReason(),
         developments,
         meeting.sources().size(),
         records.videoUrl());

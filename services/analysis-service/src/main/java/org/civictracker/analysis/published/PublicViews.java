@@ -102,7 +102,6 @@ public final class PublicViews {
       String title,
       String committeeId,
       String disposition,
-      String skipReason,
       int developmentCount,
       int recordCount,
       String videoUrl) {}

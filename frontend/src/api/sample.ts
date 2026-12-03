@@ -15,6 +15,7 @@ export const coverage: Coverage = {
   "scheduled": 92,
   "held": 90,
   "cancelled": 2,
+  "skipped": 0,
   "upcoming": 1,
   "months": [
     {

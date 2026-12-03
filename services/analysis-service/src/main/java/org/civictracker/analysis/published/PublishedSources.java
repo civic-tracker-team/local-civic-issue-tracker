@@ -4,14 +4,20 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import org.civictracker.analysis.domain.SavedFindings;
 import org.civictracker.analysis.published.PublishedInputs.Item;
 import org.civictracker.analysis.published.PublishedInputs.Manifest;
@@ -31,6 +37,18 @@ public final class PublishedSources {
   @FunctionalInterface
   public interface Revisions {
     SavedFindings read(UUID revisionId);
+  }
+
+  /**
+   * Owner reads in flight at once while a publication is assembled. Serial reads made the first
+   * request for a Release 1 publication take about 40 seconds.
+   */
+  static final int CONCURRENT_READS = 8;
+
+  /** One owner read. */
+  @FunctionalInterface
+  private interface Read<K, V> {
+    V read(K key) throws PublicReadProblem, InterruptedException;
   }
 
   private final OwnerClient coordinator;
@@ -64,11 +82,9 @@ public final class PublishedSources {
   /** Reads everything the public pages need for exactly this manifest. */
   public PublishedInputs.Collection collect(Manifest manifest)
       throws PublicReadProblem, InterruptedException {
-    var meetings = new LinkedHashMap<UUID, MeetingRecords>();
     var saved = new LinkedHashMap<UUID, SavedFindings>();
     var refs = new LinkedHashSet<SourceRef>();
     for (var meeting : manifest.meetings()) {
-      meetings.put(meeting.meetingId(), meetingRecords(meeting.meetingId()));
       if (meeting.revisionId() != null) saved.put(meeting.revisionId(), revision(meeting));
       refs.addAll(meeting.sources());
     }
@@ -88,9 +104,50 @@ public final class PublishedSources {
           throw PublicReadProblem.mismatch("Revision cites another preparation of a version");
       }
     }
-    var versions = new LinkedHashMap<SourceRef, Version>();
-    for (var ref : refs) versions.put(ref, version(ref));
+    var meetingIds = manifest.meetings().stream().map(ManifestMeeting::meetingId).toList();
+    var meetings = readAll(meetingIds, this::meetingRecords);
+    var versions = readAll(refs, this::version);
     return new PublishedInputs.Collection(manifest, meetings, saved, versions);
+  }
+
+  /**
+   * Reads every key, at most {@link #CONCURRENT_READS} at a time, keeping the keys' order. The
+   * first failure in key order is the one reported, as it was when reads ran one by one.
+   */
+  private static <K, V> Map<K, V> readAll(Collection<K> keys, Read<K, V> read)
+      throws PublicReadProblem, InterruptedException {
+    var permits = new Semaphore(CONCURRENT_READS);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var pending = new LinkedHashMap<K, Future<V>>();
+      for (var key : keys)
+        pending.put(
+            key,
+            executor.submit(
+                () -> {
+                  permits.acquire();
+                  try {
+                    return read.read(key);
+                  } finally {
+                    permits.release();
+                  }
+                }));
+      var results = new LinkedHashMap<K, V>();
+      try {
+        for (var entry : pending.entrySet()) results.put(entry.getKey(), entry.getValue().get());
+      } catch (ExecutionException failed) {
+        executor.shutdownNow();
+        switch (failed.getCause()) {
+          case PublicReadProblem problem -> throw problem;
+          case RuntimeException unexpected -> throw unexpected;
+          case Error error -> throw error;
+          default -> throw new IllegalStateException(failed.getCause());
+        }
+      } catch (InterruptedException interrupted) {
+        executor.shutdownNow();
+        throw interrupted;
+      }
+      return results;
+    }
   }
 
   static Manifest manifest(JsonNode node) throws PublicReadProblem {
@@ -133,8 +190,7 @@ public final class PublishedSources {
               clean(text(meeting, "title")),
               disposition,
               revision,
-              sources,
-              clean(text(meeting, "skipReason"))));
+              sources));
     }
     return new Manifest(uuid(node, "publicationId"), coverage, meetings, preparations);
   }
