@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as map from './map';
+import { spanMonth } from '../screens/Issues/span';
 import type { WireCollection, WireDate, WireDevelopment, WireIssuePage, WireMeetingList, WireMeetingPage, WireMeetingSummary, WirePassage, WireRecordPage, WireSearch } from './wire';
 
 const day = (role: WireDate['role'], start: string): WireDate => ({ role, precision: 'DAY', start, end: null, approximate: false });
@@ -77,6 +78,14 @@ describe('issues', () => {
     expect(issue.basis).toBe('stated');
     expect(issue.status).toBe('documented');
   });
+
+  it('reads the latest month of a one-month span for the activity filters', () => {
+    const span = map.issueSummary(page('SOURCE_STATED').issue).span;
+    expect([spanMonth(span, false), spanMonth(span, true)]).toEqual([2026 * 12, 2026 * 12]);
+    expect([spanMonth('Nov 2025 – Feb 2026', false), spanMonth('Nov 2025 – Feb 2026', true)]).toEqual([2025 * 12 + 10, 2026 * 12 + 1]);
+    expect([spanMonth('2025 – Feb 2026', false), spanMonth('2025', true)]).toEqual([2025 * 12, 2025 * 12 + 11]);
+    expect(spanMonth('', true)).toBeNaN();
+  });
 });
 
 describe('meeting outcomes at meeting level (FR-38)', () => {
@@ -105,6 +114,12 @@ describe('meeting outcomes at meeting level (FR-38)', () => {
     expect(map.outcomeStatement(meetingPage({ meeting: summary({ disposition: 'SKIPPED' }), outcomes: { status: 'UNAVAILABLE', developmentIds: [], minutesInCollection: false } })))
       .toBe('This meeting’s records were not analyzed, so its outcomes are unavailable here.');
     expect(map.meetingSummary(summary({ disposition: 'SKIPPED' })).listingSummary).toBe('Skipped; its records were not analyzed');
+  });
+
+  it('labels neighbouring meetings by date and routes to them by ID', () => {
+    const meeting = map.meetingPage(meetingPage({ previous: { id: 'b6f1c2d4-0000-4000-8000-000000000001', date: '2026-01-06', title: 'City Council' }, next: null }));
+    expect(meeting.previous).toEqual({ id: 'b6f1c2d4-0000-4000-8000-000000000001', date: '2026-01-06' });
+    expect(meeting.next).toBeNull();
   });
 
   it('marks retained-only originals that analysis did not read', () => {

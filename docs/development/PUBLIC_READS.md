@@ -16,7 +16,7 @@ Base URLs use HTTPS, or plain HTTP to `127.0.0.1` or `[::1]`, with no path. Owne
 
 ## Routes
 
-All routes are GET, need no identity and return JSON with `Cache-Control: no-store`. They create no session or cookie. Each takes an optional `publication` ID. Without it, the coordinator's current publication is read. Every response includes `publicationId`, and the frontend sends it with later reads so related pages come from the same collection.
+All routes are GET, need no identity and return JSON with `Cache-Control: no-store`. They create no session or cookie. Each takes an optional `publication` ID. Without it, the coordinator's current publication is read. Every response includes `publicationId`, and the frontend sends it with later reads so related pages come from the same collection. The frontend's first reads go out together without a pin. If one of them is answered by a different publication than the first answer, the frontend reads it again under the first answer's pin.
 
 | GET route | Response |
 |---|---|

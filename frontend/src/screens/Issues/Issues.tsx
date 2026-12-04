@@ -3,9 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { getCoverage, isSample, listIssues, type Coverage, type Issue, type IssueListing } from '../../api';
 import { BasisTag } from '../../components';
 import './Issues.css';
-const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+import { spanMonth as spanMonthOf } from './span';
 // Compare only the month precision actually supplied in the listing.
-const spanMonth = (issue: Issue, end: boolean) => { const part = issue.span.split(' – ')[end ? 1 : 0] || ''; const [month, year] = part.split(' '); return Number(year) * 12 + months.indexOf(month || ''); };
+const spanMonth = (issue: Issue, end: boolean) => spanMonthOf(issue.span, end);
 export function Issues() {
   const [data, setData] = useState<{ listing: IssueListing; coverage: Coverage }>();
   const [failed, setFailed] = useState(false);

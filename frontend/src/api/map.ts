@@ -132,7 +132,7 @@ function listingSummary(m: WireMeetingSummary): string {
 export function meetingSummary(m: WireMeetingSummary): Meeting {
   return { matchingAgendaItems: null, id: m.id, date: m.date, dateLabel: dayLabel(m.date), title: m.title ?? 'Meeting', status: m.disposition === 'CANCELLED' ? 'cancelled' : 'held',
     summary: '', listingSummary: listingSummary(m), recordsLabel: m.recordCount === 1 ? '1 record' : `${m.recordCount} records`, resources: [], items: [],
-    previousId: null, nextId: null, time: null, cancellationEvidence: null, videoUrl: m.videoUrl };
+    previous: null, next: null, time: null, cancellationEvidence: null, videoUrl: m.videoUrl };
 }
 
 /**
@@ -155,7 +155,7 @@ export function meetingPage(page: WireMeetingPage): Meeting {
   if (page.meeting.videoUrl) resources.push({ label: 'Meeting video', note: 'Official video', recordId: null, url: page.meeting.videoUrl });
   const outcomes = new Set(page.outcomes.developmentIds);
   return { ...meetingSummary(page.meeting), summary: outcomeStatement(page), resources, cancellationEvidence: page.cancellationEvidence,
-    previousId: page.previous?.id ?? null, nextId: page.next?.id ?? null,
+    previous: page.previous && { id: page.previous.id, date: page.previous.date }, next: page.next && { id: page.next.id, date: page.next.date },
     agenda: page.agendaItems.map(item => ({ id: item.id, label: item.label ?? item.officialItemId ?? 'Agenda item', records: item.records.map(r => ({ id: r.documentId, title: r.title, analyzed: r.analyzed })) })),
     developments: page.developments.map(d => ({ id: d.id, text: d.description, outcome: outcomes.has(d.id), status: KIND_STATUS[d.kind], tag: TAG[KIND_STATUS[d.kind]], date: temporal(d.displayDate, d.dates),
       evidence: d.passages.map((p, i) => evidence(p, `${d.id}-source-${i}`, 'stated')),

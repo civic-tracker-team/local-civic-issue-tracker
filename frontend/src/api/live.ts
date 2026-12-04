@@ -47,6 +47,9 @@ async function page<T extends { publicationId: string }>(path: string, params: R
     }
     const body = await pending as T;
     pinned ??= body.publicationId;
+    // Concurrent first reads go out unpinned; one answered by another publication is read again
+    // under the pin, so a page never mixes two publications.
+    if (!publication && body.publicationId !== pinned) return page(path, params, retried);
     return body;
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PUBLICATION_NOT_FOUND' && !retried) { unpin(); return page(path, params, true); }

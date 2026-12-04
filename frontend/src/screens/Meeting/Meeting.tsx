@@ -3,7 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { getMeeting, type Meeting as MeetingData, type MeetingDevelopment } from '../../api';
 import { BasisTag, EvidencePassage } from '../../components';
 import './Meeting.css';
-const shortDate = (id: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${id}T12:00:00Z`));
+const shortDate = (date: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 /** A published development; this meeting's recorded actions are marked as its outcomes (FR-38). */
 function LiveDevelopment({ development: d }: { development: MeetingDevelopment }) {
   return <article className="meeting-item"><div className="meeting-item-body">
@@ -25,9 +25,9 @@ export function Meeting() {
   return <section className="meeting-screen">
     <div className="meeting-intro">
       <nav aria-label="Nearby meetings">
-        {meeting.previousId ? <Link className="tap-target" to="/meetings/$meetingId" params={{ meetingId: meeting.previousId }} aria-label={`Previous meeting: ${shortDate(meeting.previousId)}`}>← {shortDate(meeting.previousId)}</Link> : <span />}
+        {meeting.previous ? <Link className="tap-target" to="/meetings/$meetingId" params={{ meetingId: meeting.previous.id }} aria-label={`Previous meeting: ${shortDate(meeting.previous.date)}`}>← {shortDate(meeting.previous.date)}</Link> : <span />}
         <Link className="tap-target" to="/meetings" activeOptions={{ exact: true }}>All meetings</Link>
-        {meeting.nextId ? <Link className="tap-target" to="/meetings/$meetingId" params={{ meetingId: meeting.nextId }} aria-label={`Next meeting: ${shortDate(meeting.nextId)}`}>{shortDate(meeting.nextId)} →</Link> : <span />}
+        {meeting.next ? <Link className="tap-target" to="/meetings/$meetingId" params={{ meetingId: meeting.next.id }} aria-label={`Next meeting: ${shortDate(meeting.next.date)}`}>{shortDate(meeting.next.date)} →</Link> : <span />}
       </nav>
       <h1>{meeting.status === 'cancelled' ? 'Cancelled meeting' : meeting.title} · <span className="meeting-heading-date">{new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${meeting.date}T12:00:00Z`))}</span></h1>
       <p className="meeting-meta">San Bernardino City Council{meeting.time && ` · ${meeting.time}`} · {meeting.status === 'upcoming' ? 'Upcoming' : meeting.status === 'cancelled' ? 'Cancelled' : `${meeting.agenda?.length ?? meeting.items.length} agenda items covered here`}</p>
