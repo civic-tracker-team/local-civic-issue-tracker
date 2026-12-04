@@ -15,6 +15,7 @@ export const coverage: Coverage = {
   "scheduled": 92,
   "held": 90,
   "cancelled": 2,
+  "skipped": 0,
   "upcoming": 1,
   "months": [
     {
@@ -912,8 +913,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "Agenda",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": null,
     "videoUrl": null
@@ -1046,8 +1047,8 @@ export const meetings: Meeting[] = [
         "videoTime": null
       }
     ],
-    "previousId": "2026-10-01",
-    "nextId": "2026-11-05",
+    "previous": { "id": "2026-10-01", "date": "2026-10-01" },
+    "next": { "id": "2026-11-05", "date": "2026-11-05" },
     "time": "5:00 pm",
     "cancellationEvidence": null,
     "videoUrl": null
@@ -1063,8 +1064,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "Agenda · minutes · video",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": null,
     "videoUrl": null
@@ -1080,8 +1081,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "Agenda · video",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": null,
     "videoUrl": null
@@ -1097,8 +1098,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "Cancellation notice",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": "The city posted a cancellation notice. Cancelling a meeting doesn’t cancel the issues on its agenda.",
     "videoUrl": null
@@ -1114,8 +1115,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": null,
     "videoUrl": null
@@ -1131,8 +1132,8 @@ export const meetings: Meeting[] = [
     "recordsLabel": "",
     "resources": [],
     "items": [],
-    "previousId": null,
-    "nextId": null,
+    "previous": null,
+    "next": null,
     "time": null,
     "cancellationEvidence": null,
     "videoUrl": null

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
-import { getIssue, listIssueRecords, type Issue as IssueData, type CivicRecord, type Development } from '../../api';
+import { getIssue, isSample, listIssueRecords, type Issue as IssueData, type CivicRecord, type Development } from '../../api';
 import { BasisTag, EvidencePassage, PageHeading } from '../../components';
 import './Issue.css';
 
@@ -59,9 +59,9 @@ export function Issue() {
         {d.conflicts.length > 0 && <aside className="issue-conflict"><strong>Sources disagree on the amount</strong>{d.conflicts.map(c => <p key={c.evidence.id}><Link to="/records/$recordId" params={{ recordId: c.evidence.recordId }} search={{ version: c.evidence.versionId ?? undefined }}>{c.evidence.source}</Link>: {c.account}{c.latest && ' Newer, so shown as the latest account.'}</p>)}</aside>}
         {d.evidence.map(e => <EvidencePassage key={e.id} evidence={e} initiallyOpen={d.initiallyOpen} />)}
       </div>
-    </li>)}</ol></> : <p>No development passages are included for this issue in the sample.</p>}
+    </li>)}</ol></> : <p>No development passages are included for this issue{isSample ? ' in the sample' : ''}.</p>}
     <footer>This timeline reflects the records available now. Later records can add or correct developments; earlier versions stay available from each record.
-      <details><summary>Records for this issue</summary><p>The sample includes {records.length} of {issue.recordCount ?? records.length} records.</p><ul>{records.map(r => <li key={r.id}><Link className="tap-target" to="/records/$recordId" params={{ recordId: r.id }} search={{ version: undefined }}>{r.title}</Link></li>)}</ul></details>
+      <details><summary>Records for this issue</summary><p>{isSample ? `The sample includes ${records.length} of ${issue.recordCount ?? records.length} records.` : `${records.length} records support this timeline.`}</p><ul>{records.map(r => <li key={r.id}><Link className="tap-target" to="/records/$recordId" params={{ recordId: r.id }} search={{ version: undefined }}>{r.title}</Link></li>)}</ul></details>
     </footer>
   </section>;
 }
