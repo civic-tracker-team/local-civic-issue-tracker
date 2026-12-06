@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { getCoverage, isSample, listIssues, search, skippedNote, type Coverage, type SearchKind, type SearchResults } from '../../api';
+import { isSample, searchPage, skippedNote, type Coverage, type SearchKind, type SearchResults } from '../../api';
 import { BasisTag } from '../../components';
 import './Search.css';
 
@@ -14,7 +14,7 @@ export function Search() {
   useEffect(() => {
     let active = true;
     setFailed(false); setData(undefined);
-    Promise.all([search(query), getCoverage(), listIssues()]).then(([results, coverage, listing]) => {
+    searchPage(query).then(({ results, coverage, issues: listing }) => {
       const issueNames = Object.fromEntries(listing.groups.flatMap(group => group.items.map(issue => [issue.id, issue.name])));
       if (active) setData({ results, coverage, issueNames });
     }).catch(() => { if (active) setFailed(true); });
@@ -39,7 +39,7 @@ export function Search() {
       {query.in.includes('issues') && data.results.totals.issues > 0 && <section className="search-issues" aria-labelledby="search-issues-heading"><h2 id="search-issues-heading">Issues · {data.results.totals.issues}</h2>{data.results.issues.map(issue => <article key={issue.id}><Link className="tap-target" to="/issues/$issueId" params={{ issueId: issue.id }}>{issue.name}</Link><p>{issue.previewSummary ?? issue.summary}</p><span>{issue.meetingCount} meetings · {issue.span}</span></article>)}</section>}
       {query.in.includes('records') && data.results.totals.records > 0 && <section className="search-records" aria-labelledby="search-records-heading"><h2 id="search-records-heading">Records · {data.results.totals.records}</h2>{data.results.records.map(record => <article key={record.id}>
         <span className="search-record-meta">{record.kind} · {record.sourceMeetingDate}</span>
-        <Link className="search-record-title tap-target" to="/records/$recordId" params={{ recordId: record.id }} search={{ version: undefined }}>{record.matchTitle ?? record.title}</Link>
+        <Link className="search-record-title tap-target" to="/records/$recordId" params={{ recordId: record.id }} search={{ version: record.matchVersionId }}>{record.matchTitle ?? record.title}</Link>
         <p>…{record.excerpt.before}<mark>{record.excerpt.highlight}</mark>{record.excerpt.after}…</p>
         <div className="search-record-links"><span className={record.issueId ? '' : 'search-unlinked'}>{record.issueId ? `Part of: ${data.issueNames[record.issueId] ?? record.issueId}` : 'Not linked to any issue yet'}</span>{record.basis && <BasisTag basis={record.basis}/>}{isSample && <span className="search-original" aria-disabled="true">Original document unavailable in sample</span>}</div>
       </article>)}{data.results.records.length < data.results.totals.records && <p className="search-subset">Showing {data.results.records.length} of {data.results.totals.records} records. {isSample ? 'Only these preview records are available in the sample.' : 'Refine the search to see others.'}</p>}</section>}

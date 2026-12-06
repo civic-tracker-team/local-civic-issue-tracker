@@ -21,3 +21,4 @@ export const getMeeting = source.getMeeting;
 export const getRecord = source.getRecord;
 export const getRecordVersion = source.getRecordVersion;
 export const search = source.search;
+export const searchPage = source.searchPage;

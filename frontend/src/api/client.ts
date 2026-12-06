@@ -1,5 +1,5 @@
 import { coverage, home, issues, meetings, records } from './sample';
-import type { Coverage, HomeData, Issue, IssueListing, Meeting, MeetingListing, CivicRecord, SearchParameters, SearchResults, Version } from './types';
+import type { Coverage, HomeData, Issue, IssueListing, Meeting, MeetingListing, CivicRecord, SearchPage, SearchParameters, SearchResults, Version } from './types';
 const copy = <T,>(value: T): T => structuredClone(value);
 export async function getCoverage(): Promise<Coverage> { return copy(coverage); }
 export async function getHome(): Promise<HomeData> { return copy(home); }
@@ -33,4 +33,8 @@ export async function search(query: SearchParameters): Promise<SearchResults> {
   const designQuery = ['parking downtown', 'downtown parking'].includes(query.q.trim().toLowerCase()) && query.year === undefined;
   return copy({ query, issues: designQuery && selected('issues') ? ['downtown-parking-structure', 'civic-center-parking-permits'].flatMap(id => issues.filter(i => i.id === id)) : issueResults, records: designQuery && selected('records') ? records.slice(0, 4) : recordResults, meetings: designQuery && selected('meetings') ? ['2026-10-15', '2025-07-02', '2024-03-06'].flatMap(id => meetings.filter(m => m.id === id)) : meetingResults,
     totals: designQuery ? { issues: selected('issues') ? 2 : 0, records: selected('records') ? 41 : 0, meetings: selected('meetings') ? 12 : 0 } : { issues: issueResults.length, records: recordResults.length, meetings: meetingResults.length }, sampleSubset: true });
+}
+export async function searchPage(query: SearchParameters): Promise<SearchPage> {
+  const [results, coverage, issues] = await Promise.all([search(query), getCoverage(), listIssues()]);
+  return { results, coverage, issues };
 }

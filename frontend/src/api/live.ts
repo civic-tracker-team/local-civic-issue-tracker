@@ -5,7 +5,7 @@
  * responses for a pinned publication are kept for the session.
  */
 import * as map from './map';
-import type { CivicRecord, Coverage, HomeData, Issue, IssueListing, Meeting, MeetingListing, SearchParameters, SearchResults, Version } from './types';
+import type { CivicRecord, Coverage, HomeData, Issue, IssueListing, Meeting, MeetingListing, SearchPage, SearchParameters, SearchResults, Version } from './types';
 import type { WireCollection, WireIssueList, WireIssuePage, WireMeetingList, WireMeetingPage, WireRecordPage, WireSearch } from './wire';
 
 /** A public read failed; `code` is the service's stable problem code when it sent one. */
@@ -126,4 +126,14 @@ export async function search(query: SearchParameters): Promise<SearchResults> {
   // Hits name objects of the index's publication; follow it so the pages they open match.
   if (pinned !== wire.collection.publicationId) { unpin(); pinned = wire.collection.publicationId; }
   return map.searchResults(query, wire);
+}
+
+/**
+ * Searches first, then reads coverage and issue names. Search can move the pin to its index's
+ * publication, so the companion reads must start after it to come from the same publication.
+ */
+export async function searchPage(query: SearchParameters): Promise<SearchPage> {
+  const results = await search(query);
+  const [coverage, issues] = await Promise.all([getCoverage(), listIssues()]);
+  return { results, coverage, issues };
 }

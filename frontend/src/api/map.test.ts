@@ -188,6 +188,7 @@ describe('search (FR-36, FR-43)', () => {
     expect(record?.excerpt).toEqual({ before: 'Council approved the ', highlight: 'lease', after: '.' });
     expect(record?.basis).toBe('inferred');
     expect(record?.matchTitle).toBe('Minutes · Page 3');
+    expect(record?.matchVersionId).toBe('v1');
   });
 
   it('applies a year to the returned page only and says so', () => {

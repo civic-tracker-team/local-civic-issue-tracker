@@ -29,6 +29,7 @@ getMeeting(meetingId: string): Promise<Meeting | null>
 getRecord(recordId: string): Promise<CivicRecord | null>
 getRecordVersion(recordId: string, version?: string): Promise<Version | null>
 search(query: SearchParameters): Promise<SearchResults>
+searchPage(query: SearchParameters): Promise<SearchPage>  // results, then coverage and issues from the same publication
 ```
 
 All types are exported from the same barrel; their field definitions are in `api/types.ts`. With `VITE_DATA_MODE=live` the same functions read the public routes through `api/live.ts`, and `api/map.ts` maps wire responses (`api/wire.ts`) to these types. Use `isSample` from the barrel for wording that only applies to sample data. Live meetings also fill `agenda` and `developments`. Components call async functions with React effects or route hooks. Handle loading, null and failure locally. Responses are cloned so component changes cannot mutate the fixture store. Only the client imports `sample.ts`; screens must never import it.

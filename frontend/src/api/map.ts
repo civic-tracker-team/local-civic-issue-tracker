@@ -251,7 +251,7 @@ export function searchResults(query: SearchParameters, wire: WireSearch): Search
   });
   const records = (wire.records ?? []).filter(h => inYear(h.details.meetingDate, query.year)).map(h => {
     const link = h.details.issues[0];
-    return { id: h.details.documentId, title: h.label, matchTitle: h.location ? `${h.label} · ${h.location}` : h.label, kind: h.details.recordType, meetingIds: h.details.meetingIds,
+    return { id: h.details.documentId, title: h.label, matchTitle: h.location ? `${h.label} · ${h.location}` : h.label, matchVersionId: h.versionId, kind: h.details.recordType, meetingIds: h.details.meetingIds,
       sourceMeetingDate: dayLabel(h.details.meetingDate), currentVersionId: h.versionId, pageCount: null, versions: [], issueId: link?.id ?? null,
       basis: link ? (link.inferred ? 'inferred' as const : 'stated' as const) : null, excerpt: excerpt(h.snippet) };
   });
