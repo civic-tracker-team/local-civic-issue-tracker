@@ -1,6 +1,6 @@
 # ADR-0053: Serve public pages from analysis, pinned to one publication
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-27
 - **Decider:** Michael Avila
 - **Related requirements:** FR-04, FR-05, FR-07, FR-08, FR-22, FR-23, FR-29 to FR-32, FR-37, FR-38, FR-43 to FR-45; NFR-02, NFR-03, NFR-13; V-05, V-07, V-08, V-11, V-29
@@ -50,11 +50,11 @@ T08's `FindingViews` is a Java class inside analysis-service. Analysis already h
   - The minutes test relies on PrimeGov template names.
   - The first request for a new publication waits while it is built.
 - **Follow-ups:**
-  - Agree the FR-38 rule with Kazim and check it against V-05 meetings.
+  - Check the FR-38 rule against V-05 meetings.
   - Run the T14 integration against published data.
   - Settle a production routing product and its trusted HTTPS configuration.
   - Consider owner-side membership checks (ADR-0051).
 
 ## AI assistance and provenance
 
-On November 27, 2026, Claude proposed the host, the FR-38 rule, the base branch and the frontend test tooling. Michael chose analysis-service, the meeting-level rule, a base that merges PRs #6 and #9, and Vitest. While implementing, Claude narrowed the rule so that EARLIER_ACTION doesn't count as an outcome. The choice offered to Michael had listed both kinds, so that narrowing needs his confirmation. Claude implemented the routes, the client and the tests, and drafted this record. On December 1, 2026, after the coordinator manifest gained source roles and pinned preparations (PRs #8 and #10), Claude added the role and preparation checks, the `analyzed` flag and the skip reason at Michael's direction. On December 3, 2026, after a read-only check against the Release 1 publication found that all four skipped meetings were duplicate portal listings whose reasons cite internal codes, Michael chose to count skipped meetings apart from held ones and to keep skip reasons off public pages. At his direction Claude made those changes and made the Records reads concurrent. Its status remains Proposed. No integration with live coordinator, Records or search services is claimed.
+On November 27, 2026, Claude proposed the host, the FR-38 rule, the base branch and the frontend test tooling. Michael chose analysis-service, the meeting-level rule, a base that merges PRs #6 and #9, and Vitest. While implementing, Claude narrowed the rule so that EARLIER_ACTION doesn't count as an outcome. Claude implemented the routes, the client and the tests, and drafted this record. On December 1, 2026, after the coordinator manifest gained source roles and pinned preparations (PRs #8 and #10), Claude added the role and preparation checks, the `analyzed` flag and the skip reason at Michael's direction. On December 3, 2026, after a read-only check against the Release 1 publication found that all four skipped meetings were duplicate portal listings whose reasons cite internal codes, Michael chose to count skipped meetings apart from held ones and to keep skip reasons off public pages. At his direction Claude made those changes and made the Records reads concurrent. On December 4, 2026, Kazim reviewed PR #12. He agreed that EARLIER_ACTION is not an outcome of the meeting, and he asked for fixes to two live-page bugs, which Claude made. On December 5, 2026, Michael confirmed the EARLIER_ACTION rule and accepted this record. No integration with live coordinator, Records or search services is claimed.
