@@ -27,7 +27,7 @@ class AnalysisServiceApplicationTests {
 
   @Test
   @Timeout(30)
-  void startsWithOnlyTheImplementedInternalRoutesAndNoDefaultIdentity() throws Exception {
+  void startsWithOnlyTheImplementedRoutesAndNoDefaultIdentity() throws Exception {
     assertTrue(port > 0);
     assertEquals("analysis-service", environment.getProperty("spring.application.name"));
     HttpRequest request =
@@ -52,7 +52,13 @@ class AnalysisServiceApplicationTests {
             "/internal/v1/analysis-operations/{id}",
             "/internal/v1/meeting-analyses/{revisionId}",
             "/internal/v1/issues/{id}",
-            "/internal/v1/csrf"),
+            "/internal/v1/csrf",
+            "/api/v1/collection",
+            "/api/v1/issues",
+            "/api/v1/issues/{id}",
+            "/api/v1/meetings",
+            "/api/v1/meetings/{id}",
+            "/api/v1/records/{id}"),
         internal);
   }
 }

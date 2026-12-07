@@ -14,12 +14,23 @@ npm ci
 npm run dev
 ```
 
-Open the localhost address Vite prints. The app provides all seven Ledger screens: home, search, issue timeline, meeting, record, browse issues and browse meetings. It uses typed sample data only.
+Open the localhost address Vite prints. The app provides all seven Ledger screens: home, search, issue timeline, meeting, record, browse issues and browse meetings. It uses typed sample data by default.
+
+To read the published collection instead, start analysis-service and search-service, then:
 
 ```sh
+LCIT_PAGES_URL=http://127.0.0.1:<analysis port> LCIT_SEARCH_URL=http://127.0.0.1:<search port> VITE_DATA_MODE=live npm run dev
+```
+
+The dev server proxies `/api/v1` to those services ([API routing](../infra/api-routing/README.md)). The "Sample data" badge appears only in sample mode.
+
+```sh
+npm test
 npm run build
 npm run preview
 ```
+
+`npm test` runs the Vitest checks of the wire-to-screen mappers.
 
 The build type-checks strict TypeScript before producing `dist/`. Preview serves that build locally. Stop either server with Ctrl+C when finished.
 

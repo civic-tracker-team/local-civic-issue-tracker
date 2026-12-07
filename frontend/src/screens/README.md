@@ -29,9 +29,10 @@ getMeeting(meetingId: string): Promise<Meeting | null>
 getRecord(recordId: string): Promise<CivicRecord | null>
 getRecordVersion(recordId: string, version?: string): Promise<Version | null>
 search(query: SearchParameters): Promise<SearchResults>
+searchPage(query: SearchParameters): Promise<SearchPage>  // results, then coverage and issues from the same publication
 ```
 
-All types are exported from the same barrel; their field definitions are in `api/types.ts`. Components call async functions with React effects or route hooks. Handle loading, null and failure locally. Responses are cloned so component changes cannot mutate the fixture store. Only the client imports `sample.ts`; screens must never import it.
+All types are exported from the same barrel; their field definitions are in `api/types.ts`. With `VITE_DATA_MODE=live` the same functions read the public routes through `api/live.ts`, and `api/map.ts` maps wire responses (`api/wire.ts`) to these types. Use `isSample` from the barrel for wording that only applies to sample data. Live meetings also fill `agenda` and `developments`. Components call async functions with React effects or route hooks. Handle loading, null and failure locally. Responses are cloned so component changes cannot mutate the fixture store. Only the client imports `sample.ts`; screens must never import it.
 
 `Basis` is `'stated' | 'inferred'`, separate from a development's documented/proposed/planned/unknown/conflict status. `Evidence` retains source passage, record/version, explanation and optional video time. `Development` separates occurrence/display date, source meeting date and publication date. Each `TemporalDate` retains role, precision, source label and note. Approximate dates and ranges have no fabricated exact endpoints. Preserve the range ordering note and the expected state of late 2027. `conflicts` exposes both budget claims and identifies the newer account; it is not an explicit correction.
 
