@@ -75,7 +75,7 @@ With the publication pinned, every page the manifest allows was requested:
 | Wording | The unpublished case is visible only in the API. Its problem detail reads "The analysis request could not be completed." |
 | Cosmetic | A search hit that matches a record's title shows the meeting title as its snippet, with an empty highlight. |
 | Cosmetic | "1 meetings" on a page, and an issue span reading "Jan 2026 to 2026". |
-| Cosmetic | The Issues filter offers 2023 to 2025 and "Past 3 months", though the data is all from 2026. |
+| Cosmetic | The Issues "Last activity" filter offers the years 2023 to 2025, which have no data in this collection. |
 | Known limitation | The same ordinance appears as two issues, because Release 1 doesn't link issues across meetings (ADR-0049). |
 | Open | Every authenticated internal request takes about 60 ms. See the [T16 report](T16_VERIFICATION_REPORT.md#open-finding-internal-request-floor). |
 

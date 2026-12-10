@@ -51,7 +51,7 @@ Search queries (30 runs each):
 | budget | 9.8 ms | 12.0 ms |
 | zzzz-no-match | 6.0 ms | 7.3 ms |
 
-Records reads in the first build run 8 at a time. Before that change (commit `9081cd8`), the first build took about 40 s.
+Records reads in the first build run 8 at a time since commit `9081cd8`. Before that, the first build took about 40 s.
 
 ### Open finding: internal request floor
 
@@ -73,7 +73,7 @@ Only checks with evidence from this work are listed as covered. "Partial" means 
 | V-05 Overview inspection | Partial | The FR-38 outcome rule was checked on the January 21 meeting: `UNAVAILABLE`, with the minutes in the collection. Displayed topics and outcomes weren't compared with the official records. |
 | V-07 Source-link test | Partial | One record's original link opened the portal PDF. Links weren't compared systematically with source references. |
 | V-12 Keyboard demonstration | Not run | |
-| V-19 Connection evidence and abstention | Partial | Inferred links are labelled in the UI (Vitest mapper cases). Duplicate and wrong issue links, which ADR-0049 leaves to T16, weren't measured. One duplicate ordinance was seen. |
+| V-19 Connection evidence and abstention | Partial | Vitest mapper cases check that inferred links are marked. On screen, the "may be incorrect" label appears on documented developments, but not on proposed or unclear ones or on issue search hits. Duplicate and wrong issue links, which ADR-0049 leaves to T16, weren't measured. One duplicate ordinance was seen. |
 | V-22 Publication and failure visibility | Partial | All 15 unpublished issues return 404 `NOT_PUBLISHED` and are absent from search. All 317 published pages return 200. Failure blocking wasn't exercised. |
 | V-23 Selectable search types | Partial | Issue, record and meeting results came back in one query, and retained-only record versions are searchable by title. Type selection combinations weren't checked one by one. |
 | V-28 Development dataset restoration | Partial | Fresh restore with matching checksums, migration versions and row counts. Automatic resumption was prevented by configuration, not tested. |
