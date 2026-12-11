@@ -31,7 +31,7 @@ Statuses use the course labels: Not started, Drafting, In review, Baselined, Rev
 | Search ERD | v1.0 | Kazim Yigit Ablay | Revised | [Mermaid](models/erd-search.md), [SVG](models/erd-search.svg), [PNG](models/images/LocalCivicIssueTracker_erd_search_v1.0_2026-12-09.png); printable panels [1](models/erd-search-panel-01.svg) | 2026-12-09 |
 | Findings model | v1.0 | Kazim Yigit Ablay | Revised | [Mermaid](models/findings-model.md), [SVG](models/findings-model.svg), [PNG](models/images/LocalCivicIssueTracker_findings_model_v1.0_2026-12-09.png) | 2026-12-09 |
 | Run sequence | v1.0 | Kazim Yigit Ablay | Revised | [Mermaid](models/run-sequence.md), [SVG](models/run-sequence.svg), [PNG](models/images/LocalCivicIssueTracker_run_sequence_v1.0_2026-12-09.png); printable panels [1](models/run-sequence-panel-01.svg), [2](models/run-sequence-panel-02.svg), [3](models/run-sequence-panel-03.svg), [4](models/run-sequence-panel-04.svg) | 2026-12-09 |
-| Public page and search sequence | v1.0 | Michael Avila | In review | [Mermaid](models/public-read-sequence.md), [SVG](models/public-read-sequence.svg), [PNG](models/images/LocalCivicIssueTracker_public_read_sequence_v1.0_2026-12-09.png); printable panels [1](models/public-read-sequence-panel-01.svg), [2](models/public-read-sequence-panel-02.svg), [3](models/public-read-sequence-panel-03.svg) | 2026-12-09 |
+| Public page and search sequence | v1.0 | Michael Avila | Baselined | [Mermaid](models/public-read-sequence.md), [SVG](models/public-read-sequence.svg), [PNG](models/images/LocalCivicIssueTracker_public_read_sequence_v1.0_2026-12-09.png); printable panels [1](models/public-read-sequence-panel-01.svg), [2](models/public-read-sequence-panel-02.svg), [3](models/public-read-sequence-panel-03.svg). Michael reviewed it by approving the closeout pull request | 2026-12-09 |
 
 ### Planning and risk
 
@@ -64,7 +64,7 @@ Statuses use the course labels: Not started, Drafting, In review, Baselined, Rev
 | Published data export | Publication b12426cf | Kazim Yigit Ablay | Baselined | Held by the team, not committed. [Contents and restore](releases/RELEASE_NOTES_v1.0.0.md#team-held-data-export) | 2026-11-30 |
 | Final project report and lessons | v1.0 | Kazim Yigit Ablay and Michael Avila | Baselined | [PDF](releases/LocalCivicIssueTracker_FinalReport_v1.0.pdf), [DOCX](releases/LocalCivicIssueTracker_FinalReport_v1.0.docx) | 2026-12-10 |
 | Final presentation deck | December 8 | Kazim Yigit Ablay and Michael Avila | Baselined | [PDF](releases/LocalCivicIssueTracker_FinalPresentation.pdf) | 2026-12-08 |
-| Demo recording | December 7 | Kazim Yigit Ablay and Michael Avila | Revision required | Held by the team, not committed | 2026-12-07 |
+| Demo recording | December 7 | Kazim Yigit Ablay and Michael Avila | Baselined | Held by the team, not committed | 2026-12-07 |
 
 ### Traceability
 
