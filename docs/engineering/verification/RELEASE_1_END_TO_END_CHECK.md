@@ -21,7 +21,7 @@ Before the December 8 presentation, Kazim asked for confirmation that the merged
 
 | Check | Result |
 |---|---|
-| Export checksums (`SHA256SUMS`) | Pass. The file also lists `PACKAGE_CHECKS.json`, which isn't in the package. |
+| Export checksums (`SHA256SUMS`) | All 8 files present matched. One listed file, `PACKAGE_CHECKS.json`, isn't in the package, so a check of every listed entry fails on it. |
 | Flyway versions and checksums against `source-metadata.json` | Match: records 8, analysis 2, coordinator 5 |
 | Row counts, all 43 tables | Match. No triggers were left disabled. |
 | Coordinator current publication | `b12426cf`, coverage 2026-01-15 to 2026-02-18, 10 meetings |

@@ -20,12 +20,14 @@ Release 1 runs in live mode. Every screen reads one published collection through
 Start records, analysis, the pipeline coordinator and search as described in [development setup](../docs/development/README.md), with a publication available from the coordinator. Then start the frontend with the two public service addresses:
 
 ```sh
-LCIT_PAGES_URL=http://127.0.0.1:<analysis port> LCIT_SEARCH_URL=http://127.0.0.1:<search port> VITE_DATA_MODE=live npm run dev
+ANALYSIS_PORT=8081  # the port analysis-service reported at startup
+SEARCH_PORT=8084    # the port search-service reported at startup
+LCIT_PAGES_URL="http://127.0.0.1:$ANALYSIS_PORT" LCIT_SEARCH_URL="http://127.0.0.1:$SEARCH_PORT" VITE_DATA_MODE=live npm run dev
 ```
 
 Open the localhost address Vite prints. The dev server proxies `/api/v1/search` to search-service and every other `/api/v1` path to analysis-service ([API routing](../infra/api-routing/README.md)). Without these addresses, nothing is proxied and the live screens show their load errors.
 
-Analysis builds a publication's pages on the first request after it starts, which takes several seconds. Later reads come from its cache. The browser keeps every page on the publication its first reads were answered from.
+Analysis builds a publication's pages on the first request after it starts, which takes several seconds. Later reads come from its cache. The browser keeps every page on the publication its first reads were answered from. A search moves it to the publication the search index was built from, so result links open pages from the same publication.
 
 `VITE_DATA_MODE` is read when the app is built, so a live production build needs it at build time:
 

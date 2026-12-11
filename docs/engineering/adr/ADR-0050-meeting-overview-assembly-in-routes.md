@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-25
+- **Accepted:** 2026-12-10
 - **Decider:** Michael Avila
 - **Related requirements:** FR-04, FR-05, FR-06, FR-38; V-05, V-10
 - **Related decisions:** ADR-0009, ADR-0017, ADR-0020, ADR-0048, ADR-0051

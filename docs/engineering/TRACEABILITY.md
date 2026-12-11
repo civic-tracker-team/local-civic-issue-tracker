@@ -1,6 +1,6 @@
 # Release 1 requirement traceability
 
-Reading of application baseline `e833415d719a9f5856db238da8b37861730776e1`, prepared December 9, 2026. The matrix covers every FR, NFR and DR definition in [SRS v2.0](srs/LocalCivicIssueTracker_SRS_v2.0.docx). It replaces the November 18 code-reading snapshot. It is a closeout evidence map, not a new test execution or approval.
+Reading of application baseline `e833415d719a9f5856db238da8b37861730776e1`, prepared December 9, 2026. The matrix covers every FR, NFR and DR definition in [SRS v2.1](srs/LocalCivicIssueTracker_SRS_v2.1_2026-12-09.docx), which keeps the 82 requirement statements of SRS v2.0 word for word. It replaces the November 18 code-reading snapshot. It is a closeout evidence map, not a new test execution or approval.
 
 ## Method and evidence
 

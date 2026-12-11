@@ -73,6 +73,6 @@ Before this change, Records prepared every original it acquired. Preparing whole
 
 Claude ran a design arena (three candidate designs and a cross-judge) and drafted this record from the synthesis. Kazim chose the two selections, the fallback order and keeping every original on November 24, 2026.
 
-Codex copied the draft into the shared engineering set and clarified source-role meaning and capacity limits against the implementation. The decision date and Proposed status are unchanged. Verification is recorded separately.
+Codex copied the draft into the shared engineering set and clarified source-role meaning and capacity limits against the implementation. The decision date and Proposed status were left unchanged at that point. Verification is recorded separately.
 
 Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.

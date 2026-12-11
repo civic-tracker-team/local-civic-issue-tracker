@@ -72,7 +72,7 @@ The coordinator's own actions are repeatable owner commands or local transaction
 
 ## AI assistance and provenance
 
-Claude ran a design arena: three independent candidate designs and a cross-judge, with the synthesis recorded in the T11 planning notes. It drafted this record. Kazim accepted the decisions on November 24, 2026, including manual skip and the default-off automatic-publish toggle. Codex implemented the accepted plan and updated this record. Its status remains Proposed; automated verification is recorded separately. During review of PR #8, Michael Avila asked for the empty-discovery halt and for refusing a discovery retry once meetings are saved. Claude implemented both.
+Claude ran a design arena: three independent candidate designs and a cross-judge, with the synthesis recorded in the T11 planning notes. It drafted this record. Kazim accepted the decisions on November 24, 2026, including manual skip and the default-off automatic-publish toggle. Codex implemented the accepted plan and updated this record. Its status then remained Proposed; automated verification is recorded separately. During review of PR #8, Michael Avila asked for the empty-discovery halt and for refusing a discovery retry once meetings are saved. Claude implemented both.
 
 On November 24, 2026, Kazim accepted declared skips at run start for the T14 run. Claude drafted the declared-skip and source-role revisions from the T14 design arena.
 
