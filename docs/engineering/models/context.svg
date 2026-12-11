@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200" viewBox="0 0 1000 1200">
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,4 L0,8 Z" fill="#748b99"/></marker></defs>
+<rect width="1000" height="1200" fill="white"/>
+<text x="25" y="40" font-family="Arial" font-size="28" font-weight="bold" fill="#1f303d" text-anchor="start">Release 1 system context</text>
+<text x="25" y="92" font-family="Arial" font-size="23" font-weight="bold" fill="#1f303d" text-anchor="start">Tracker exchanges</text>
+<rect id="tracker" x="25" y="140" width="285" height="610" rx="8" fill="#e4f1f0" stroke="#748b99" stroke-width="1.5"/>
+<text x="167.5" y="338.5" font-family="Arial" font-size="22" font-weight="bold" fill="#1f303d" text-anchor="middle">Local Civic</text>
+<text x="167.5" y="363.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Issue Tracker</text>
+<text x="167.5" y="413.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Retains originals</text>
+<text x="167.5" y="438.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">and prepares</text>
+<text x="167.5" y="463.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">selected records</text>
+<text x="167.5" y="513.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Analyzes meetings</text>
+<text x="167.5" y="538.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">and serves</text>
+<text x="167.5" y="563.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">published results</text>
+<rect id="readers" x="745" y="140" width="230" height="150" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="860.0" y="172.5" font-family="Arial" font-size="21" font-weight="bold" fill="#1f303d" text-anchor="middle">Residents and</text>
+<text x="860.0" y="196.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">other readers</text>
+<text x="860.0" y="220.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">Residents, journalists,</text>
+<text x="860.0" y="244.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">researchers, students</text>
+<text x="860.0" y="268.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">and city staff</text>
+<rect id="maintainer" x="745" y="365" width="230" height="150" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="860.0" y="397.5" font-family="Arial" font-size="21" font-weight="bold" fill="#1f303d" text-anchor="middle">Maintainer</text>
+<text x="860.0" y="421.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">Starts runs and</text>
+<text x="860.0" y="445.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">resolves halts;</text>
+<text x="860.0" y="469.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">decides when</text>
+<text x="860.0" y="493.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">to publish</text>
+<rect id="portal" x="745" y="590" width="230" height="150" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="860.0" y="636.5" font-family="Arial" font-size="21" font-weight="bold" fill="#1f303d" text-anchor="middle">Official PrimeGov</text>
+<text x="860.0" y="660.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">portal</text>
+<text x="860.0" y="684.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">Listings, originals</text>
+<text x="860.0" y="708.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">and video URLs</text>
+<path id="browse" data-source="readers" data-target="tracker" d="M745,187 L310,187" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="175" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Browse and search</text>
+<path id="results" data-source="tracker" data-target="readers" d="M310,259 L745,259" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="247" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Results and source links</text>
+<path id="commands" data-source="maintainer" data-target="tracker" d="M745,412 L310,412" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="400" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Run commands</text>
+<path id="progress" data-source="tracker" data-target="maintainer" d="M310,484 L745,484" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="472" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Progress and halts</text>
+<path id="retrieve" data-source="tracker" data-target="portal" d="M310,637 L745,637" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="625" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Retrieve official records</text>
+<path id="records" data-source="portal" data-target="tracker" d="M745,709 L310,709" fill="none" stroke="#748b99" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="527.5" y="697" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">Records and video URLs</text>
+<text x="25" y="821" font-family="Arial" font-size="23" font-weight="bold" fill="#1f303d" text-anchor="start">Readers follow official links</text>
+<rect id="readers-links" x="25" y="860" width="285" height="250" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="167.5" y="980.5" font-family="Arial" font-size="22" font-weight="bold" fill="#1f303d" text-anchor="middle">Residents and</text>
+<text x="167.5" y="1005.5" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">other readers</text>
+<rect id="portal-link" x="745" y="860" width="230" height="95" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="860.0" y="901.0" font-family="Arial" font-size="22" font-weight="bold" fill="#1f303d" text-anchor="middle">Official PrimeGov</text>
+<text x="860.0" y="926.0" font-family="Arial" font-size="22" font-weight="normal" fill="#1f303d" text-anchor="middle">portal</text>
+<rect id="video" x="745" y="1000" width="230" height="110" rx="8" fill="#eff5f7" stroke="#748b99" stroke-width="1.5"/>
+<text x="860.0" y="1036.5" font-family="Arial" font-size="21" font-weight="bold" fill="#1f303d" text-anchor="middle">Official video host</text>
+<text x="860.0" y="1060.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">External playback</text>
+<text x="860.0" y="1084.5" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">through a link</text>
+<path id="original-link" data-source="readers" data-target="portal" d="M310,912 L745,912" fill="none" stroke="#748b99" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="527.5" y="900" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">Readers follow original links</text>
+<path id="video-link" data-source="readers" data-target="video" d="M310,1056 L745,1056" fill="none" stroke="#748b99" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="527.5" y="1044" font-family="Arial" font-size="21" font-weight="normal" fill="#1f303d" text-anchor="middle">Readers follow video links</text>
+<text x="25" y="1168" font-family="Arial" font-size="20" font-weight="normal" fill="#1f303d" text-anchor="start">Video playback stays external. The tracker keeps URLs, not video content.</text>
+</svg>

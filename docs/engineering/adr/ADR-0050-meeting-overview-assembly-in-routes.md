@@ -1,7 +1,8 @@
 # ADR-0050: Assemble agenda items, record lists and unavailable outcomes in the T10 routes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
+- **Accepted:** 2026-12-10
 - **Decider:** Michael Avila
 - **Related requirements:** FR-04, FR-05, FR-06, FR-38; V-05, V-10
 - **Related decisions:** ADR-0009, ADR-0017, ADR-0020, ADR-0048, ADR-0051
@@ -57,3 +58,5 @@ The rule for when an outcome counts as unavailable is agreed and tested with the
 Claude drafted this record from the SRS v2.0 requirements, the SPMP task table, ADR-0051 and the T08 views code. Michael chose to move FR-38 and the agenda part of the meeting overview to T10 for a smoother development flow. No implementation of the T10 routes or of FR-38 is claimed by this record.
 
 This record was first numbered ADR-0052. In the PR #6 review on November 26, 2026, Kazim asked for ADR-0050, the number reserved for T08's deterministic-summaries decision, which keeps ADR-0052 for search storage and ADR-0053 for the public read path.
+
+Michael accepted this record on December 10, 2026, by approving the closeout pull request.

@@ -1,7 +1,8 @@
 # ADR-0055: Send ambiguous PDF pages to full-page OCR by profile setting
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
+- **Accepted:** 2026-11-29
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-12, FR-42, DR-06, NFR-16
 - **Related decisions:** ADR-0034, ADR-0035, ADR-0036, ADR-0051, ADR-0054
@@ -46,6 +47,8 @@ The Release 1 run profile uses `FULL_PAGE_OCR`. That matches the T06 probe's cho
 ## AI assistance and provenance
 
 Claude found the gap while writing the Release 1 runbook, by comparing the coordinator's preparation step with the T06 trial script and `PdfContentExtractor`, and drafted this record. Kazim chose a profile setting over a manual pre-pass on November 29, 2026. No implementation or run result is claimed here.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.
 
 ## References
 

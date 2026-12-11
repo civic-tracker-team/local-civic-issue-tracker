@@ -1,7 +1,8 @@
 # ADR-0049: Continue issues across meetings through prior-issue context, without merge or split
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-22
+- **Accepted:** 2026-11-24
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-09, FR-46; OQ-05
 - **Related decisions:** ADR-0018, ADR-0028, ADR-0040, ADR-0048
@@ -52,8 +53,12 @@ Two probes outside the contract tested fixes:
 
 Release 1 therefore ships duplicate issues, as the T07 plan allowed. Linking needs a redesign with trials after Release 1. Candidates are exact official identifiers, such as ordinance numbers, and a revised contract. Duplicate and wrong links are still to be measured in T16.
 
+**Closeout note, December 9, 2026.** Duplicate and wrong links were not measured in Release 1.
+
 ## AI assistance and provenance
 
 Claude drafted this record from the contract code, the T06 trial records and the agreed Release 1 re-plan. It flagged that prior-issue linking has no trial evidence. Kazim selects the decision. No model behavior or test result is claimed by this record.
 
 Claude analyzed the Release 1 replies and the two linking probes and drafted the result paragraph, which reports the model behavior observed after the original record. Kazim chose to publish without cross-meeting links on November 30, 2026.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.
