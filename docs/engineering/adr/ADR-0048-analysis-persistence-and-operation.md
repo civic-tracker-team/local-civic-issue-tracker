@@ -1,7 +1,8 @@
 # ADR-0048: Save meeting analysis revisions through a durable analyze operation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-22
+- **Accepted:** 2026-11-24
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-03, FR-41, FR-46; DR-07 to DR-10; NFR-16, NFR-17
 - **Related decisions:** ADR-0006, ADR-0008, ADR-0009, ADR-0017, ADR-0018, ADR-0027, ADR-0029, ADR-0031, ADR-0039, ADR-0040
@@ -60,3 +61,5 @@ A developer command imports an existing successful trial folder as a revision ma
 The no-abandon consequence comes from the PR #7 review on November 24, 2026.
 
 Claude drafted this record and the T07 plan from the code, the existing ADRs and the agreed Release 1 re-plan. Kazim selects the decisions. No implementation or test result is claimed by this record.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.

@@ -2,6 +2,4 @@
 
 Java package: `org.civictracker.coordinator`.
 
-Coordinates input preparation, chronological whole-meeting analysis, bounded runs and recovery. Owns durable execution state. A failed meeting blocks later meetings and runs until resolved; interactive work remains separate from processing.
-
-The Spring Boot entry point starts the HTTP baseline, with a real-server startup test. Spring Batch remains conditional on verification of non-overlap and recovery behavior. No scheduler, durable job implementation, queue or processing contract is added here.
+The coordinator owns durable bounded runs, prepares meetings before chronological analysis, reconciles owner operations and publishes checked manifests through one current-publication pointer. The APIs in [coordinator runs](../../docs/development/COORDINATOR_RUNS.md) support retry, skip with a reason, abandon and publish, with the driver and automatic publishing disabled by default. It does not use Spring Batch, and owner recovery stays with [analysis operations](../../docs/development/ANALYSIS_OPERATIONS.md) and Records while [public page reads](../../docs/development/PUBLIC_READS.md) use the published manifest.

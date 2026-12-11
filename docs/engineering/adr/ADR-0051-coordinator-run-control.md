@@ -1,7 +1,8 @@
 # ADR-0051: Drive bounded runs with a reconciling coordinator
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-24
+- **Accepted:** 2026-11-28
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-13 to FR-16, FR-20, FR-33 to FR-35; NFR-10 to NFR-12; OQ-04
 - **Related decisions:** ADR-0008, ADR-0015, ADR-0016, ADR-0017, ADR-0027, ADR-0028, ADR-0029, ADR-0031, ADR-0048, ADR-0049, ADR-0054
@@ -76,3 +77,5 @@ Claude ran a design arena: three independent candidate designs and a cross-judge
 On November 24, 2026, Kazim accepted declared skips at run start for the T14 run. Claude drafted the declared-skip and source-role revisions from the T14 design arena.
 
 Michael Avila identified the rescheduled-meeting limitation in the PR #10 review.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.

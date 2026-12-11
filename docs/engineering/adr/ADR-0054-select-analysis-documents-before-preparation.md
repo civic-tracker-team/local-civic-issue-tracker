@@ -1,7 +1,8 @@
 # ADR-0054: Select analysis documents before preparation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-24
+- **Accepted:** 2026-11-29
 - **Decider:** Kazim Yigit Ablay
 - **Related requirements:** FR-03, FR-09, FR-13 to FR-16, FR-33 to FR-35; C-16
 - **Related decisions:** ADR-0034, ADR-0036, ADR-0040, ADR-0048, ADR-0049, ADR-0051
@@ -73,3 +74,5 @@ Before this change, Records prepared every original it acquired. Preparing whole
 Claude ran a design arena (three candidate designs and a cross-judge) and drafted this record from the synthesis. Kazim chose the two selections, the fallback order and keeping every original on November 24, 2026.
 
 Codex copied the draft into the shared engineering set and clarified source-role meaning and capacity limits against the implementation. The decision date and Proposed status are unchanged. Verification is recorded separately.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.

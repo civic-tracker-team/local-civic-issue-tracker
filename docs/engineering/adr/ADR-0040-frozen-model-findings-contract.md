@@ -1,7 +1,8 @@
 # ADR-0040: Freeze the host-resolved findings contract for T06
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-17
+- **Accepted:** 2026-11-18
 - **Recorded:** 2026-11-18
 - **Decider for the underlying choices:** Kazim Yigit Ablay
 - **Related requirements:** SRS v2.0 AS-03 through AS-05, COM-10 through COM-13, NFR-05 through NFR-08, NFR-14 through NFR-18; OQ-01, OQ-05 and OQ-07
@@ -69,6 +70,8 @@ The corrected receipt detail is `unit-6c-synthetic-wording`. Receipts from the f
 ## AI assistance and provenance
 
 Claude Opus assisted with architecture. Codex implemented the accepted plan, ran automated verification and prepared source-support observations. Kazim accepted D1 through D10 and the contract freeze. Automated checks and Codex-assisted readings are not human reference approval or model-quality acceptance.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.
 
 ## References
 

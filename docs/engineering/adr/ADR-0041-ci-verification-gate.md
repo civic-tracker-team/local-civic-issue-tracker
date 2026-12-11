@@ -1,7 +1,8 @@
 # ADR-0041: Run the local Java verification gate in CI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-18
+- **Accepted:** 2026-11-18
 - **Decider:** Kazim Yigit Ablay
 - **Related plan:** SPMP sections 5.3.4, 6.4 and 7.5
 
@@ -30,3 +31,5 @@ Branch protection remains a separate team decision. The workflow configuration i
 ## AI assistance and provenance
 
 Codex prepared the workflow and documentation from Kazim's approved CI instructions and checked the configuration locally. Action pins were resolved from official release tags. This record claims no GitHub CI result or broader quality acceptance.
+
+Status updated to Accepted at closeout on December 9, 2026, dated to the implementing PR's merge.

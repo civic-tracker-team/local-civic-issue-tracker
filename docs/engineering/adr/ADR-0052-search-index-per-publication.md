@@ -47,6 +47,7 @@ Search must answer from published results while a run is in progress (NFR-13). U
   - The indexer must run in one process, because two could move the current index back to an older publication.
 - **Follow-ups:**
   - Agree the V-02 reference queries with known relevant records.
+  - Release 1 closeout. The V-02 reference queries were not agreed and the evaluation was not run.
   - Run the T14 integration against published data.
   - Consider owner-side membership checks.
 
